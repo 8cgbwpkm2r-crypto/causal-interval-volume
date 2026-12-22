@@ -1,4 +1,4 @@
-"""The five figures of the paper, from its formulas. Needs LaTeX. Run: python3 make_figures.py"""
+"""The six figures of the paper, from its formulas. Needs LaTeX. Run: python3 make_figures.py"""
 import math
 import os
 
@@ -129,7 +129,7 @@ b = np.r_[np.linspace(0.04, 0.95, 120), 1 - np.geomspace(0.05, 0.004, 40)]
 for v, ls, c in ((0.0, "-", "#0f2f57"), (0.6, (0, (4, 1.6)), "#3f78b8"), (1.0, (0, (1.2, 1.4)), "#3f78b8")):
     axs[0].plot(b, [particle(q, v) for q in b], ls=ls, color=c, label=f"$v={v:g}$")
 axs[0].set_yscale("log"); axs[0].set_ylim(1e-6, 30); axs[0].set_yticks([1e-6, 1e-4, 1e-2, 1], ["$10^{-6}$", "$10^{-4}$", "$10^{-2}$", "$1$"]); axs[0].yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-axs[0].legend(loc="lower left", bbox_to_anchor=(0.0, 0.07), borderaxespad=0.2); axs[0].set_ylabel(r"$\delta V$")
+axs[0].legend(loc="lower left", bbox_to_anchor=(0.0, 0.07), borderaxespad=0.2); axs[0].set_ylabel(r"$\delta V/8\pi GEL^3$")
 axs[1].plot(b, [static(q, "string") for q in b], color=ORANGE, label="string"); axs[1].plot(b, [static(q, "wall") for q in b], color=ORANGE, ls=(0, (4, 1.6)), label="wall")
 axs[1].plot([1, 1.4], [0, 0], color=ORANGE); axs[1].axhline(0, color=GRAY, lw=0.4, zorder=0); axs[1].set_ylim(-0.6, 0.1); axs[1].legend(loc="lower right", borderaxespad=0.3)
 axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True); axs[1].set_yticks([-0.4, -0.2, 0], ["$-0.4$", "$-0.2$", "$0$"])
@@ -164,12 +164,12 @@ def fast(q, N):  # gamma = a sin(2 pi N u) with a^2 (2 pi N)^2 / 8 = q^2
 assert abs(ratio(lambda z: 0.5) - 1 - 0.25 / 252) < 1e-5 and abs(fast(1.0, 32) / light(1.0) - 1) < 1e-3
 fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.54), sharey=True)
 q = np.linspace(0.02, 2.81, 200)
-axs[0].plot(q, light(q), color=BLUE, label="light, Eq.~(17)")
+axs[0].plot(q, light(q), color=BLUE, label="light, Eq.~(18)")
 for N, mk, fc, pts in ((8, "o", "white", (0.5, 1.4, 2.0, 2.45)), (32, "s", ORANGE, (0.95, 1.7, 2.25, 2.6))):
     axs[0].plot(pts, [fast(p_, N) for p_ in pts], mk, color=ORANGE, mfc=fc, ms=3.4, mew=0.8, label=f"wave, $N={N}$", zorder=3)
 axs[0].set_xlabel("$x$"); axs[0].set_ylabel("$V/V_0$"); axs[0].legend(loc="upper left", borderaxespad=0.3, handlelength=1.3, handletextpad=0.5)
-kk = np.linspace(0.05, 2.97, 90)
-axs[1].plot(kk, [ratio(lambda z, k=k: k * k) for k in kk], color=ORANGE, label="exact"); axs[1].plot(kk, 1 + kk**4 / 252, color=GRAY, lw=0.9, ls=(0, (4, 1.6)), label="Eq.~(19)")
+kk = np.r_[np.linspace(0.05, 2.9, 70), np.linspace(2.92, 3.125, 40)]
+axs[1].plot(kk, [ratio(lambda z, k=k: k * k) for k in kk], color=ORANGE, label="exact"); axs[1].plot(kk, 1 + kk**4 / 252, color=GRAY, lw=0.9, ls=(0, (4, 1.6)), label="Eq.~(20)")
 axs[1].set_xlabel("$kU$"); axs[1].legend(loc="upper left", borderaxespad=0.3)
 for a_, tag in zip(axs, "ab"):
     a_.axhline(1, color=GRAY, lw=0.4, zorder=0); a_.axvline(math.pi, color=GRAY, lw=0.5, ls=":"); a_.set_xlim(0, 3.3); a_.set_ylim(0.85, 3.45)
@@ -177,3 +177,42 @@ for a_, tag in zip(axs, "ab"):
 axs[0].set_title("(a) averaged energy", fontsize=8, pad=3.5); axs[1].set_title("(b) constant profile", fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.08)
 save(fig, "waves")
+
+
+# 6. expanding universes, from the beginning
+uu, uw = np.polynomial.legendre.leggauss(400)
+
+
+def from_start(a_):  # a on conformal time 0 <= s <= 1
+    s1, w1 = (uu + 1) / 4, uw / 4  # first half
+    s2, w2 = s1 + 0.5, w1
+    k = lambda s: (2 * np.minimum(s, 1 - s)) ** 3
+    return 2 * (np.sum(w1 * k(s1) * a_(s1) ** 4) + np.sum(w2 * k(s2) * a_(s2) ** 4)) / (0.5 * (np.sum(w1 * a_(s1)) + np.sum(w2 * a_(s2))) ** 4)
+
+
+assert abs(from_start(lambda s: s) - 99 / 70) < 1e-10 and abs(from_start(lambda s: s**2) - 17829 / 14080) < 1e-10
+wv = np.linspace(-0.305, 1, 140)
+rv = [from_start(lambda s, w_=w_: s ** (2 / (1 + 3 * w_))) for w_ in wv]
+Om, Or = 0.315, 9.2e-5
+rate = lambda a_: np.sqrt(Or + Om * a_ + (1 - Om - Or) * a_**4)
+grid = np.r_[0, np.geomspace(1e-9, 6, 40000)]
+mid = (grid[1:] + grid[:-1]) / 2
+eta = np.r_[0, np.cumsum(np.diff(grid) / rate(mid))]
+age = np.r_[0, np.cumsum(np.diff(grid) * mid / rate(mid))]
+av = np.geomspace(3e-6, 3, 120)
+uv = [from_start(lambda s, e_=np.interp(a_, grid, eta): np.interp(s * e_, eta, grid)) for a_ in av]
+tv = np.interp(av, grid, age) / np.interp(1.0, grid, age)
+now = np.interp(1.0, av, uv)
+assert abs(now - 1.112) < 2e-3
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.54), sharey=True)
+axs[0].axvspan(0, 1, color="#e9f0f8", lw=0, zorder=0)
+axs[0].plot(wv, rv, color=BLUE); axs[0].plot([0, 1 / 3], [17829 / 14080, 99 / 70], "o", color=BLUE, ms=3.4)
+axs[0].text(0.05, 1.215, "dust", fontsize=7.5, va="center"); axs[0].text(0.36, 1.452, "radiation", fontsize=7.5, va="center")
+axs[0].set_xlim(-1 / 3, 1); axs[0].set_xticks([-1 / 3, 0, 1 / 3, 1], [r"$-\frac{1}{3}$", "$0$", r"$\frac{1}{3}$", "$1$"]); axs[0].set_xlabel("$w$"); axs[0].set_ylabel("$V/V_0$")
+axs[1].plot(tv, uv, color=BLUE); axs[1].plot([1], [now], "o", color=ORANGE, ms=3.8, zorder=4); axs[1].text(0.62, now - 0.045, "today", fontsize=7.5, ha="right", va="center")
+axs[1].set_xscale("log"); axs[1].set_xlim(1e-8, 6); axs[1].set_xticks([1e-6, 1e-3, 1], ["$10^{-6}$", "$10^{-3}$", "$1$"]); axs[1].xaxis.set_minor_locator(matplotlib.ticker.NullLocator()); axs[1].set_xlabel("age / present age")
+for a_ in axs:
+    a_.axhline(1, color=GRAY, lw=0.4, zorder=1); a_.set_ylim(0.68, 1.55); a_.set_yticks([0.8, 1, 1.2, 1.4], ["$0.8$", "$1$", "$1.2$", "$1.4$"])
+axs[0].set_title(r"(a) $p=w\rho$", fontsize=8, pad=3.5); axs[1].set_title("(b) our universe", fontsize=8, pad=3.5)
+fig.subplots_adjust(wspace=0.08)
+save(fig, "universe")

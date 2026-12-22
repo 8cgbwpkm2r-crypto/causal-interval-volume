@@ -1,4 +1,4 @@
-"""The volume of a small causal interval in vacuum, in d dimensions (Eq. 19 of the paper is the case d = 4).
+"""The volume of a small causal interval in vacuum, in d dimensions (Eq. 20 of the paper is the case d = 4).
 
 V/V0 = 1 + tau^4 d [(7 d^2 + 44 d + 58) E^2 + 3 (d + 6) H^2 - (3/2) D^2] / (2880 (d + 1)(d + 3)(d + 4)),
 E_ij = C_0i0j, H_ijk = C_0ijk, D_ijkl = C_ijkl at the middle, for a clock along 0; E^2, H^2, D^2 the full contractions.
