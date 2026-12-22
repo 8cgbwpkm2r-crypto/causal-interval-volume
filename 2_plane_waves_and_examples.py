@@ -1,4 +1,4 @@
-"""Plane waves of any profile (Theorem 3, Eqs. 15 to 17 of the paper), and the examples of Sec. V.
+"""Plane waves of any profile (Theorem 3, Eqs. 15 to 18 of the paper), and the examples of Sec. V.
 
 A. Exact volume in ds^2 = 2 du dv + x.H(u).x du^2 + dx^2: V/V0 = int det(M)^(-1/2) du / same with H = 0,  M = S'S^-1 + Sb'Sb^-1.
    y.M(u).y is the least value of int (x'^2 + x.H.x) over paths 0 -> y -> 0. Straight paths give tr M <= tr M0 + int w^2 tr H <= tr M0 when
@@ -7,6 +7,7 @@ A. Exact volume in ds^2 = 2 du dv + x.H(u).x du^2 + dx^2: V/V0 = int det(M)^(-1/
 B. Fast vacuum wave against null dust of its mean energy, error split in 1/N^2 and higher order.
 C. Three dimensions: the speed at which a particle starts to enlarge the volume.
 D. String: first order against the exact wedge. Mass far inside: 4 G M / b = 4 times the redshift.
+E. Energy that varies along the wave, Eq. (18); shear; flat space with one direction closed.
 """
 import math
 
@@ -151,3 +152,25 @@ for b in (0.3, 0.5):  # the wedge removed behind the string: angle 8 pi G mu, ti
 far = lambda b: 2 * (1 / (6 * b) - 1 / 18 - b * b / 6 + b**3 / 18 + math.log(b) / 3) * 8 * math.pi / (2 * math.pi / 3)
 print("   mass deep inside: dV/V0 divided by 4GM/b:", [round(far(b) * b / 4, 4) for b in (0.1, 0.01, 0.001)])
 assert abs(far(1e-4) * 1e-4 / 4 - 1) < 0.01
+
+print("E. energy that varies along the wave, shear, a closed direction")
+flat2 = np.eye(2)
+R0 = 0.02
+for name, prof, want in (("uniform", lambda q: 1.0, 1 / 30), ("30 s^2 (1 - s)^2", lambda q: 30 * q * q * (1 - q) ** 2, 1 / 21)):
+    got = (volume(lambda q: -R0 / 2 * prof(q) * flat2, 2)[0] - 1) / R0
+    print(f"   light without shear, mean R_uu the same, profile {name}: increase / R_uu U^2 = {got:.5f}, int u^2 (U - u)^2 R_uu du / U^3 gives {want:.5f}")
+    assert abs(got / want - 1) < 3e-3
+N, a = 60, 0.0016
+w = 2 * math.pi * N
+env = lambda q: q * (1 - q)  # a vacuum wave with a slow envelope acts as light with the profile above
+wave2 = lambda q: 0.5 * a * math.sqrt(30) * (-2 * math.sin(w * q) + 2 * (1 - 2 * q) * w * math.cos(w * q) - env(q) * w * w * math.sin(w * q))
+got = (volume(lambda q: wave2(q) * np.diag([1.0, -1.0]), 2, 200 * N)[0] - 1) / (a * a * w * w / 4)
+print(f"   vacuum wave with that envelope: {got:.5f}, light with the same averaged profile {1 / 21:.5f}, with the same mean over the interval {1 / 30:.5f}")
+assert abs(got * 21 - 1) < 0.01
+shear = [volume(lambda q: np.diag([-1.0 + s_, -1.0 - s_]), 2)[0] for s_ in (0, 1, 2)]
+print("   constant R_uu = 2 with shear 0, 1, 2: V/V0 =", np.round(shear, 5), ": R_uu alone does not fix the volume")
+assert shear[0] < shear[1] < shear[2]
+P = rng.uniform(-1, 1, (1000000, 4)) * [1, 0.4, 1, 1]
+frac = (np.linalg.norm(P[:, 1:], axis=1) + abs(P[:, 0]) < 1).mean() * 6.4 / (2 * math.pi / 3)
+print(f"   flat space with one direction closed, length 0.8 L: no conjugate points, V/V0 = {frac:.3f}")
+assert frac < 0.72
