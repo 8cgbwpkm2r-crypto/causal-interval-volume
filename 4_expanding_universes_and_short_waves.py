@@ -7,7 +7,7 @@ G(l) = int w [d l^(q(d-1)) b^q - (d-1) l^(qd)], w = (1-|x|)^(d-1). Stationarity:
 So int a^d w >= int l^(qd) w. b - l is concave, so g has the signs -, +, -, with zeros x1, x2; h = rho * (affine), h(x1) = h(x2) = 1, is log-concave, so
 int g = int g (1 - h) <= 0: int a <= int l^q. For affine l the inequality is explicit.
 A. p and b.  B. Random concave b, d = 4 to 8.  C. The steps of the proof.  D. Affine case.  E. Numbers: dust, radiation, our universe.
-F. Outside matter and the area of the edge.  G. Fast waves of any polarization.  H. Curved sections.  I. Counting.
+F. Outside matter and the area of the edge.  G. Fast waves of any polarization.  H. Curved sections.  I. Counting.  J. A short proof for p >= rho/3.
 """
 import math
 
@@ -159,5 +159,13 @@ for _ in range(20000):
     worst = min(worst, curved(lambda z: np.min(al[:, None] * (np.exp(z / 2) - be[:, None] * np.exp(-z / 2 - R0)), axis=0), R0, -1))
 print(f"   open expanding universes, density and pressure not negative, 20000 at random: least V/V0 = {worst:.9f}")
 assert worst > 1 - 1e-9
-g_ = 6.674e-11 * 1.673e-27 / 2.998e8**2
-print(f"I. a proton at 1 m, events 1 s apart: change over Poisson fluctuation {4 * g_ * math.sqrt(math.pi / 24) * (2.998e8 / 1.616e-35) ** 2:.1e}, G M tau^2 / b^3 = {g_ * 2.998e8**2:.0e}")
+G_, c_l, l0 = 6.674e-11, 2.998e8, 1.616e-35
+print(f"I. counting: the mass at 1 m with 4 G M / b equal to the change 4 l0 / tau from an error l0 of a proper time of 1 s: {l0 / c_l * c_l**2 / G_:.1e} kg")
+print("J. the short proof for p >= rho / 3 (a itself concave): 2 int kappa a >= (1/2) int a, and a^4 by convexity")
+least = [9.0, 9.0]
+for _ in range(4000):
+    for m_ in (1, 2):
+        a_ = concave() ** m_
+        least[m_ - 1] = min(least[m_ - 1], (2 * np.sum(W * (1 - abs(x)) ** 3 * a_) - np.sum(W * a_) / 2) / np.sum(W * a_))
+print(f"   a concave: least difference {least[0]:+.1e}; only sqrt(a) concave: {least[1]:+.3f}, so the last step fails and the full proof is needed")
+assert least[0] > -1e-9 and least[1] < -0.01
