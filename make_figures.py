@@ -81,7 +81,7 @@ def static(b, kind):  # string (per tension) or wall, at the distance b, in unit
 
 closed = lambda b: 2 * (1 / (6 * b) - 1 / 18 - b * b / 6 + b**3 / 18 + math.log(b) / 3)
 assert abs(particle(0.4, 0.0) - closed(0.4)) < 1e-9
-assert abs(static(0.3, "string") + 0.105) < 1e-3 and abs(static(0.3, "wall") + 0.181) < 1e-3
+assert abs(static(0.3, "string") + 0.105) < 1e-3 and abs(static(0.3, "wall") + math.pi * 0.7**4 * 3.6 / 15) < 1e-3
 fig, axs = plt.subplots(1, 2, figsize=(W, 1.95))
 b = np.linspace(0.04, 0.9995, 160)
 for v, ls, c in ((0.0, "-", "black"), (0.6, "--", "black"), (1.0, "-", "0.6")):

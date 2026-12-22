@@ -14,6 +14,6 @@ python3 1_first_order.py
 | `3_vacuum_second_order.py` | Eq. (19) and its form in any dimension: exact plane waves, Kasner universes, a random Weyl tensor. | 5 s |
 | `make_figures.py` | Draws the three figures (needs LaTeX). | 5 s |
 
-The first-order results assume a weak field; the programs do not test them beyond that.
+Limits: the first-order results assume a weak field and are not tested beyond it. The programs compare a gravitational wave with light of the same curvature `R_uu`; that this curvature belongs to the energy density of the wave is taken from Isaacson (1968) and is not computed here.
 
 The programs were written with the assistance of an AI system (Claude, Anthropic), as stated in the paper.

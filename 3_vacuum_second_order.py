@@ -177,4 +177,4 @@ if __name__ == "__main__":
         want = float(pref(d) * (aE(d) * E2 + aH(d) * H2 + aD * D2))
         print(f"   d = {d}: E^2, H^2, D^2 = {E2:.3f}, {H2:.3f}, {D2:.3f}; Hamilton-Jacobi residual falls by {res[0] / res[1]:.1f} (third order: 8); volume over formula {got / want:.8f}")
         assert abs(got / want - 1) < 1e-6 and 7 < res[0] / res[1] < 9
-    print("   static time and a curved Ricci-flat space (E = H = 0, d > 4): less volume; in four dimensions D^2 = 4 E^2 and the volume is always larger")
+    print("   static time and a curved Ricci-flat space (E = H = 0, d > 4): less volume; in four dimensions D^2 = 4 E^2 and this term is never negative")

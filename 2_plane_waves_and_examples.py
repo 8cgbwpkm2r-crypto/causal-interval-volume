@@ -12,14 +12,26 @@ E. Energy that varies along the wave, Eq. (18); shear; flat space with one direc
 import math
 
 import numpy as np
+from scipy.linalg import LinAlgError, cholesky_banded
 
 rng = np.random.default_rng(5)
 
 
 def volume(H, n, N=2000):
-    """V/V0 for H(u) on [0, 1]; S, S' by RK4 from both ends. Returns (ratio, M on the grid); None after a conjugate point."""
+    """V/V0 for H(u) on [0, 1], N even; S, S' by RK4 from both ends. Returns (ratio, M on the grid), or None at or after a conjugate point:
+    the action int (x'^2 + x.H.x) must be positive on paths that vanish at both ends, tested on the grid (error of order 1/N^2)."""
+    assert N % 2 == 0
     u = np.linspace(0, 1, 2 * N + 1)
     Hs = np.array([H(q) for q in u])
+    band = np.zeros((n + 1, n * (N - 1)))
+    for i in range(n):
+        for j in range(i + 1):
+            band[i - j, j::n] = Hs[2:-1:2, i, j] + 2 * N * N * (i == j)
+    band[n, :-n] = -N * N
+    try:
+        cholesky_banded(band, lower=True)
+    except LinAlgError:
+        return None
 
     def run(Hq):
         h = 1 / N
@@ -38,8 +50,6 @@ def volume(H, n, N=2000):
     S, D = run(Hs)
     Sb, Db = run(Hs[::-1])
     Sb, Db = Sb[::-1], Db[::-1]
-    if min(np.linalg.det(S[1:]).min(), np.linalg.det(Sb[:-1]).min()) <= 0:
-        return None
     M = D[1:-1] @ np.linalg.inv(S[1:-1]) + Db[1:-1] @ np.linalg.inv(Sb[1:-1])
     M = (M + M.transpose(0, 2, 1)) / 2
     x = np.arange(1, N) / N
@@ -61,6 +71,9 @@ for x in (0.5, 1.5, 2.5):
     r = volume(lambda q: -x * x * np.eye(2), 2)[0]
     print(f"   null dust, x = {x}: {r:.8f}, closed form 3(1 - x cot x)/x^2 = {3 * (1 - x / math.tan(x)) / x**2:.8f}")
     assert abs(r - 3 * (1 - x / math.tan(x)) / x**2) < 1e-6
+assert all(volume(lambda q: -k * k * np.eye(m), m, 600) is None for k in (math.pi, 4.0, 7.0) for m in (1, 2, 3))
+assert volume(lambda q: -(3.1**2) * np.eye(2), 2, 600) is not None
+print("   conjugate points are recognized, also when two or three directions focus together")
 low, count = 9.0, 0
 for n in (1, 2, 3, 4):
     for k in range(14):

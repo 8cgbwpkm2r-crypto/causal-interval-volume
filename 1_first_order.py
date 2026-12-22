@@ -129,7 +129,7 @@ for d in range(3, 12):
     P_, Q_ = ff(q) - ff(rp) - ff(rm), gg(q) - gg(rp) - gg(rm)
     if d < 5 or d == 11:
         print(f"   d = {d}: P from {P_.min():+.1e} to {P_.max():+.1e}, Q r/2 from {Q_.min():+.1e} to {Q_.max():+.1e}")
-    assert (P_.min() > -1e-12 and Q_.min() > -1e-12) if d > 3 else P_.max() < 1e-12
+    assert Q_.min() > -1e-12 and (P_.min() > -1e-12 if d > 3 else P_.max() < 1e-12)
 q = sp.Symbol("q", positive=True)
 print("   f'' n(n+1) =", sp.factor(sp.diff(q ** (1 - n) - q**2, q, 2)), "with q = r/L <= 1: >= (n-1) n - 2 >= 0 for n >= 2")
 
