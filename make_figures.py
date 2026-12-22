@@ -1,4 +1,4 @@
-"""The three figures of the paper, from the weights P and Q of Theorem 1. Needs LaTeX."""
+"""The five figures of the paper, from its formulas. Needs LaTeX. Run: python3 make_figures.py"""
 import math
 import os
 
@@ -8,92 +8,172 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-from matplotlib.colors import LogNorm  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap, LogNorm  # noqa: E402
+from scipy.integrate import solve_ivp  # noqa: E402
 
-plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{amsmath,amssymb}", "font.family": "serif", "font.size": 8.5,
-                     "axes.linewidth": 0.6, "xtick.direction": "in", "ytick.direction": "in", "xtick.top": True, "ytick.right": True,
-                     "lines.linewidth": 1.0, "legend.frameon": False})
-W = 3.35
+BLUE, ORANGE, GRAY, INK = "#1f5fa8", "#c8571b", "#6b6b6b", "#111111"
+plt.rcParams.update({"text.usetex": True, "text.latex.preamble": r"\usepackage{amsmath,amssymb}", "font.family": "serif", "font.size": 8,
+                     "axes.linewidth": 0.5, "axes.edgecolor": INK, "axes.labelsize": 8.5, "xtick.labelsize": 7.5, "ytick.labelsize": 7.5, "legend.fontsize": 7,
+                     "xtick.direction": "in", "ytick.direction": "in", "xtick.top": True, "ytick.right": True, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
+                     "xtick.major.size": 3, "ytick.major.size": 3, "xtick.minor.size": 1.6, "ytick.minor.size": 1.6, "xtick.minor.width": 0.4, "ytick.minor.width": 0.4,
+                     "lines.linewidth": 1.1, "lines.solid_capstyle": "round", "legend.frameon": False, "legend.handlelength": 1.8, "pdf.fonttype": 42})
+W = 3.37  # column width
 f = lambda r: (1 / r - r * r) / 6  # d = 4, L = 1
 g = lambda r: (-np.log(r) - (1 - r**3) / 3) / 6
 P = lambda t, r: f(r) - f((1 + r + t) / 2) - f((1 + r - t) / 2)
 Q = lambda t, r: 2 * (g(r) - g((1 + r + t) / 2) - g((1 + r - t) / 2)) / r
+x, w = np.polynomial.legendre.leggauss(200)
+closed = lambda b: 2 * (1 / (6 * b) - 1 / 18 - b * b / 6 + b**3 / 18 + math.log(b) / 3)  # Eq. (12) in units 8 pi G M L^3
 
-# 1. the interval, a path that crosses it and one that misses it
-fig, ax = plt.subplots(figsize=(W * 0.82, 2.75))
-ax.fill([0, 1, 0, -1], [-1, 0, 1, 0], color="0.9", lw=0)
-ax.plot([0, 1, 0, -1, 0], [-1, 0, 1, 0, -1], color="black", lw=0.8)
-ax.plot([0, 0], [-1, 1], color="black", lw=0.8, ls=(0, (1, 1.5)))
-s = np.linspace(-1.25, 1.25, 50)
-ax.plot(0.42 + 0.25 * s, s, color="black", lw=1.4)
-ax.plot(-1.22 + 0.18 * s, s, color="0.45", lw=1.4, ls="--")
-ax.plot([0, 0], [-1, 1], "o", color="black", ms=3)
-for x, y, t, h in ((-0.07, 1.12, "$q$", "right"), (-0.07, -1.12, "$p$", "right"), (-0.06, 0.12, "clock", "right"), (0.74, 0.98, "enlarges", "left"), (-0.62, 0.86, "no effect", "center")):
-    ax.text(x, y, t, ha=h, va="center", fontsize=8)
-ax.set_xlim(-1.55, 1.5); ax.set_ylim(-1.35, 1.35); ax.set_aspect("equal")
-ax.set_xlabel("$x/L$"); ax.set_ylabel("$t/L$"); ax.set_yticks([-1, 0, 1]); ax.set_xticks([-1, 0, 1])
-fig.savefig("fig_interval.pdf", bbox_inches="tight", pad_inches=0.02)
 
-# 2. the two weights
-fig, axs = plt.subplots(1, 2, figsize=(W, 2.45), sharey=True)
-r, t = np.meshgrid(np.linspace(0.004, 0.999, 500), np.linspace(-0.999, 0.999, 601))
-inside = r + abs(t) < 0.9985
-for ax, F, name in ((axs[0], P, "$P/L^2$"), (axs[1], Q, "$Q/L^2$")):
+def save(fig, name):
+    fig.savefig(f"fig_{name}.pdf", bbox_inches="tight", pad_inches=0.015)
+    plt.close(fig)
+
+
+# 1. the interval
+fig, ax = plt.subplots(figsize=(W * 0.86, W * 0.80))
+ax.fill([0, 1, 0, -1], [-1, 0, 1, 0], color="#dfe9f5", lw=0)
+ax.annotate("", (1.42, 0), (-1.5, 0), arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.5, color=GRAY))
+ax.annotate("", (0, 1.42), (0, -1.36), arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.5, color=GRAY))
+ax.plot([0, 1, 0, -1, 0], [-1, 0, 1, 0, -1], color=INK, lw=0.9)
+ax.plot([0, 0], [-1, 1], color=INK, lw=1.5)
+s = np.linspace(-1.22, 1.22, 9)
+ax.plot(0.40 + 0.25 * s, s, color=BLUE, lw=1.5)
+ax.plot(-1.24 + 0.16 * s, s, color=ORANGE, lw=1.5, ls=(0, (4, 2)))
+ax.plot([0, 0], [-1, 1], "o", color=INK, ms=3.6)
+for a, b, t, k in ((1.44, -0.02, "$x$", dict(ha="left")), (0.05, 1.42, "$t$", dict(ha="left")), (-0.08, 1.07, "$q$", dict(ha="right")), (-0.08, -1.09, "$p$", dict(ha="right")),
+                   (1.03, -0.12, "$L$", dict(ha="left")), (-0.05, 0.33, "clock", dict(ha="right")), (0.76, 1.12, "enlarges $V$", dict(ha="left")), (-1.40, 1.36, "no effect", dict(ha="left")),
+                   (-0.57, 0.61, "light cone of $q$", dict(ha="center", rotation=45, fontsize=7)), (-0.57, -0.61, "light cone of $p$", dict(ha="center", rotation=-45, fontsize=7))):
+    ax.text(a, b, t, **{"va": "center", "fontsize": 8, "color": INK, **k})
+ax.set_xlim(-1.56, 1.56); ax.set_ylim(-1.38, 1.46); ax.set_aspect("equal"); ax.axis("off")
+save(fig, "interval")
+
+# 2. the three contributions for a mass at rest, Newtonian field h_tt = h_xx = h_yy = h_zz = 2 G M / distance; units 16 pi G M L^3
+bs = np.linspace(0.16, 1.8, 400)
+rr, wr = (x + 1) / 2, w / 2
+
+
+def parts(b):
+    m = 1 / np.maximum(rr, b)  # mean of 1/distance over a sphere
+    split = [(0.0, min(b, 1.0)), (min(b, 1.0), 1.0)]
+    vol = cone = 0.0
+    for lo, hi in split:
+        r = lo + (hi - lo) * rr
+        m = 1 / np.maximum(r, b)
+        vol += (hi - lo) * np.sum(wr * (1 - r) * r * r * m)
+        cone -= (hi - lo) * np.sum(wr * (1 - r**3) / 3 * m)
+    return vol, cone, 1 / (6 * b)
+
+
+T = np.array([parts(b) for b in bs])
+assert max(abs(T[i].sum() - (closed(b) / 2 if b < 1 else 0)) for i, b in enumerate(bs)) < 1e-10
+fig, ax = plt.subplots(figsize=(W, W * 0.62))
+ax.axvspan(1, 1.8, color="#f1f1f1", lw=0); ax.axhline(0, color=GRAY, lw=0.4)
+ax.plot(bs, T[:, 2], color=ORANGE, lw=1.0); ax.plot(bs, T[:, 0], color=ORANGE, lw=1.0, ls=(0, (4, 2))); ax.plot(bs, T[:, 1], color=GRAY, lw=1.0)
+ax.plot(bs, T.sum(1), color=BLUE, lw=2.0)
+ax.set_xlim(0.16, 1.8); ax.set_ylim(-0.9, 1.0); ax.set_xticks([0.5, 1, 1.5], ["$0.5$", "$1$", "$1.5$"]); ax.set_yticks([-0.5, 0, 0.5, 1], ["$-0.5$", "$0$", "$0.5$", "$1$"])
+ax.set_xlabel("distance of the mass from the clock, $b/L$"); ax.set_ylabel(r"$\delta V/(16\pi GML^3)$")
+for a, b, t, k in ((0.58, 1.09, "mass inside the interval", {}), (1.40, 1.09, "mass outside", {}), (0.225, 0.30, r"\textbf{sum}", dict(ha="left", color=BLUE)), (0.75, -0.46, "light cones", dict(ha="left"))):
+    ax.text(a, b, t, **{"ha": "center", "va": "center", "fontsize": 7.5, "color": INK, **k})
+for t, at, to in (("time on the clock", 0.42, (0.55, 0.66)), ("volume element", 0.66, (0.80, 0.42))):
+    ax.annotate(t, (at, parts(at)[2 if at < 0.5 else 0]), to, fontsize=7.5, va="center", arrowprops=dict(arrowstyle="-", lw=0.4, color=GRAY, shrinkB=1))
+save(fig, "cancellation")
+
+# 3. the two weights
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60), sharey=True)
+r, t = np.meshgrid(np.linspace(0.004, 1, 700), np.linspace(-1, 1, 801))
+inside = r + abs(t) < 0.9995
+cm = LinearSegmentedColormap.from_list("b", ["#f3f8fd", "#c6daf0", "#8db4dd", "#4d86c4", "#235a98", "#0f2f57"])
+lev = np.array([1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 1, 3, 10])
+for ax, F, name in ((axs[0], P, "(a) $P/L^2$"), (axs[1], Q, "(b) $Q/L^2$")):
     with np.errstate(all="ignore"):
         z = np.where(inside, F(t, r), np.nan)
     assert np.nanmin(z) > -1e-9
-    lev = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10]
-    ax.contourf(r, t, z, levels=lev, cmap="Greys", norm=LogNorm(4e-4, 30), extend="both")
-    ax.contour(r, t, z, levels=lev, colors="black", linewidths=0.35)
-    for lv in (0.01, 0.1, 1):  # labels on the line t = 0
-        rr = np.linspace(0.02, 0.98, 2000)
-        ax.text(rr[np.argmin(abs(np.log(F(0.0, rr) / lv)))], 0, f"${lv:g}$", fontsize=6, ha="center", va="center", bbox=dict(fc="white", ec="none", pad=0.6))
-    ax.plot([0, 1, 0], [-1, 0, 1], color="black", lw=0.8)
-    ax.set_title(name, fontsize=8.5, pad=3); ax.set_xlabel("$r/L$"); ax.set_xlim(0, 1.02); ax.set_ylim(-1.03, 1.03); ax.set_xticks([0, 0.5, 1], ["0", "0.5", "1"])
-axs[0].set_ylabel("$t/L$"); axs[0].set_yticks([-1, 0, 1])
-fig.subplots_adjust(wspace=0.12)
-fig.savefig("fig_weights.pdf", bbox_inches="tight", pad_inches=0.02)
-
-# 3. particles, a string, a wall
-x, w = np.polynomial.legendre.leggauss(200)
+    shade = ax.contourf(r, t, np.clip(z, 1.0001e-3, None), levels=lev, cmap=cm, norm=LogNorm(1e-3, 10), extend="max")
+    ax.contour(r, t, z, levels=lev, colors="white", linewidths=0.3)
+    ax.plot([0, 1, 0], [-1, 0, 1], color=INK, lw=0.9, clip_on=False)
+    ax.set_title(name, fontsize=8, pad=3.5); ax.set_xlabel("$r/L$"); ax.set_xlim(0, 1.06); ax.set_ylim(-1.06, 1.06); ax.set_xticks([0, 0.5, 1], ["$0$", "$0.5$", "$1$"])
+axs[0].set_ylabel("$t/L$"); axs[0].set_yticks([-1, 0, 1], ["$-1$", "$0$", "$1$"])
+fig.subplots_adjust(wspace=0.09, right=0.86)
+bar = fig.colorbar(shade, cax=fig.add_axes([0.885, axs[0].get_position().y0, 0.026, axs[0].get_position().height]), ticks=[1e-3, 1e-2, 0.1, 1, 10], extendfrac=0.05)
+bar.ax.set_yticklabels(["$10^{-3}$", "$10^{-2}$", "$10^{-1}$", "$1$", "$10$"]); bar.ax.tick_params(size=2, width=0.4, right=True, left=False, labelsize=7); bar.outline.set_linewidth(0.4); bar.ax.minorticks_off()
+save(fig, "weights")
 
 
-def particle(b, v):  # closest to the clock at t = 0; in units 8 pi G E L^3
+# 4. particles, a string, a wall
+def particle(b, v):  # closest to the clock at t = 0; units 8 pi G E L^3
     te = (1 - b * b) / (1 + math.sqrt(1 - (1 - v * v) * (1 - b * b)))  # b^2 + v^2 t^2 = (1 - t)^2
     tt = te * x
-    r = np.sqrt(b * b + v * v * tt * tt)
-    vr = v * v * tt / r
-    return te * np.sum(w * (P(tt, r) * (1 - vr**2) + Q(tt, r) * (v * v - vr**2)))
+    r_ = np.sqrt(b * b + v * v * tt * tt)
+    vr = v * v * tt / r_
+    return te * np.sum(w * (P(tt, r_) * (1 - vr**2) + Q(tt, r_) * (v * v - vr**2)))
 
 
-def static(b, kind):  # string (per tension) or wall, at the distance b, in units 8 pi G mu L^4 and 8 pi G sigma L^5
+def static(b, kind):  # string or wall at the distance b, units 8 pi G mu L^4 and 8 pi G sigma L^5
     m = math.sqrt(1 - b * b)
-    s_, ws = (x + 1) / 2 * m, w / 2 * m
     tot = 0.0
-    for a, wa in zip(s_, ws):
-        r = math.hypot(a, b)
-        c = (a / r) ** 2
-        tt = (1 - r) * x
-        i1, i2 = (1 - r) * np.sum(w * P(tt, r)), (1 - r) * np.sum(w * Q(tt, r))
+    for a, wa in zip((x + 1) / 2 * m, w / 2 * m):
+        r_ = math.hypot(a, b)
+        c = (a / r_) ** 2
+        tt = (1 - r_) * x
+        i1, i2 = (1 - r_) * np.sum(w * P(tt, r_)), (1 - r_) * np.sum(w * Q(tt, r_))
         tot += wa * (2 * (i1 * (1 + c) - i2 * (1 - c)) if kind == "string" else 2 * math.pi * a * (i1 * (1 + c) - i2 * (2 - c)))
     return tot
 
 
-closed = lambda b: 2 * (1 / (6 * b) - 1 / 18 - b * b / 6 + b**3 / 18 + math.log(b) / 3)
 assert abs(particle(0.4, 0.0) - closed(0.4)) < 1e-9
 assert abs(static(0.3, "string") + 0.105) < 1e-3 and abs(static(0.3, "wall") + math.pi * 0.7**4 * 3.6 / 15) < 1e-3
-fig, axs = plt.subplots(1, 2, figsize=(W, 1.95))
-b = np.linspace(0.04, 0.9995, 160)
-for v, ls, c in ((0.0, "-", "black"), (0.6, "--", "black"), (1.0, "-", "0.6")):
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60))
+b = np.r_[np.linspace(0.04, 0.95, 120), 1 - np.geomspace(0.05, 0.004, 40)]
+for v, ls, c in ((0.0, "-", "#0f2f57"), (0.6, (0, (4, 1.6)), "#3f78b8"), (1.0, (0, (1.2, 1.4)), "#3f78b8")):
     axs[0].plot(b, [particle(q, v) for q in b], ls=ls, color=c, label=f"$v={v:g}$")
-axs[0].plot([1, 1.4], [0, 0], color="black"); axs[0].set_yscale("symlog", linthresh=0.01, linscale=0.6); axs[0].set_ylim(-0.003, 12)
-axs[0].set_xlim(0, 1.4); axs[0].legend(fontsize=6.5, loc="upper right", handlelength=1.8); axs[0].set_title("particle", fontsize=8.5, pad=3)
-axs[1].plot(b, [static(q, "string") for q in b], color="black", label="string"); axs[1].plot(b, [static(q, "wall") for q in b], color="black", ls="--", label="wall")
-axs[1].plot([1, 1.4], [0, 0], color="black"); axs[1].set_xlim(0, 1.4); axs[1].legend(fontsize=6.5, loc="lower right", handlelength=1.8)
-axs[1].set_title("under tension", fontsize=8.5, pad=3); axs[1].yaxis.tick_right()
-for a in axs:
-    a.set_xticks([0, 0.5, 1], ["0", "0.5", "1"]); a.axhline(0, color="black", lw=0.4); a.axvline(1, color="0.6", lw=0.5, ls=":"); a.set_xlabel("$b/L$")
-axs[0].set_ylabel(r"$\delta V$")
-fig.subplots_adjust(wspace=0.12)
-fig.savefig("fig_sources.pdf", bbox_inches="tight", pad_inches=0.02)
-print("particles at b = 0.3, v = 0, 0.6, 1:", [round(particle(0.3, v), 4) for v in (0, 0.6, 1.0)])
+axs[0].set_yscale("log"); axs[0].set_ylim(1e-6, 30); axs[0].set_yticks([1e-6, 1e-4, 1e-2, 1], ["$10^{-6}$", "$10^{-4}$", "$10^{-2}$", "$1$"]); axs[0].yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+axs[0].legend(loc="lower left", bbox_to_anchor=(0.0, 0.07), borderaxespad=0.2); axs[0].set_ylabel(r"$\delta V$")
+axs[1].plot(b, [static(q, "string") for q in b], color=ORANGE, label="string"); axs[1].plot(b, [static(q, "wall") for q in b], color=ORANGE, ls=(0, (4, 1.6)), label="wall")
+axs[1].plot([1, 1.4], [0, 0], color=ORANGE); axs[1].axhline(0, color=GRAY, lw=0.4, zorder=0); axs[1].set_ylim(-0.6, 0.1); axs[1].legend(loc="lower right", borderaxespad=0.3)
+axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True); axs[1].set_yticks([-0.4, -0.2, 0], ["$-0.4$", "$-0.2$", "$0$"])
+for a_, tag, title in ((axs[0], "a", "particle"), (axs[1], "b", "tension")):
+    a_.axvspan(1, 1.4, color="#f1f1f1", lw=0, zorder=0); a_.set_xlim(0, 1.4); a_.set_xticks([0, 0.5, 1], ["$0$", "$0.5$", "$1$"]); a_.set_xlabel("$b/L$")
+    a_.text(1.2, 0.5, "zero", transform=a_.get_xaxis_transform(), rotation=90, ha="center", va="center", fontsize=7.5, color=GRAY) if tag == "a" else None
+    a_.set_title(f"({tag}) {title}", fontsize=8, pad=3.5)
+fig.subplots_adjust(wspace=0.10)
+save(fig, "sources")
+
+
+# 5. plane waves, U = 1
+def ratio(h):  # exact V/V0 for H = h(u) diag(1, -1), 200 Gauss points
+    u, wu = (x + 1) / 2, w / 2
+    inv = 1.0
+    for sg in (1, -1):
+        up = solve_ivp(lambda z, y: [y[1], sg * h(z) * y[0]], (0, 1), [0, 1], t_eval=u, rtol=1e-9, atol=1e-12, method="DOP853").y
+        dn = solve_ivp(lambda z, y: [y[1], sg * h(1 - z) * y[0]], (0, 1), [0, 1], t_eval=1 - u[::-1], rtol=1e-9, atol=1e-12, method="DOP853").y[:, ::-1]
+        inv = inv * (up[1] / up[0] + dn[1] / dn[0])
+    return 6 * np.sum(wu / np.sqrt(inv))
+
+
+light = lambda q: 3 * (1 - q / np.tan(q)) / q**2
+
+
+def fast(q, N):  # gamma = a sin(2 pi N u) with a^2 (2 pi N)^2 / 8 = q^2
+    k = 2 * math.pi * N
+    a = math.sqrt(8) * q / k
+    return ratio(lambda z: -0.5 * a * k * k * math.sin(k * z))
+
+
+assert abs(ratio(lambda z: 0.5) - 1 - 0.25 / 252) < 1e-5 and abs(fast(1.0, 32) / light(1.0) - 1) < 1e-3
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60), sharey=True)
+q = np.linspace(0.02, 2.81, 200)
+axs[0].plot(q, light(q), color=BLUE, label="light, Eq.~(17)")
+for N, mk, fc, pts in ((8, "o", "white", (0.5, 1.4, 2.0, 2.45)), (32, "s", ORANGE, (0.95, 1.7, 2.25, 2.6))):
+    axs[0].plot(pts, [fast(p_, N) for p_ in pts], mk, color=ORANGE, mfc=fc, ms=3.4, mew=0.8, label=f"wave, $N={N}$", zorder=3)
+axs[0].set_xlabel("$x$"); axs[0].set_ylabel("$V/V_0$"); axs[0].legend(loc="upper left", borderaxespad=0.3, handlelength=1.3, handletextpad=0.5)
+kk = np.linspace(0.05, 2.97, 90)
+axs[1].plot(kk, [ratio(lambda z, k=k: k * k) for k in kk], color=ORANGE, label="exact"); axs[1].plot(kk, 1 + kk**4 / 252, color=GRAY, lw=0.9, ls=(0, (4, 1.6)), label="Eq.~(19)")
+axs[1].set_xlabel("$kU$"); axs[1].legend(loc="upper left", borderaxespad=0.3)
+for a_, tag in zip(axs, "ab"):
+    a_.axhline(1, color=GRAY, lw=0.4, zorder=0); a_.axvline(math.pi, color=GRAY, lw=0.5, ls=":"); a_.set_xlim(0, 3.3); a_.set_ylim(0.85, 3.45)
+    a_.set_xticks([0, 1, 2, math.pi], ["$0$", "$1$", "$2$", r"$\pi$"]); a_.set_yticks([1, 2, 3], ["$1$", "$2$", "$3$"])
+axs[0].set_title("(a) averaged energy", fontsize=8, pad=3.5); axs[1].set_title("(b) constant profile", fontsize=8, pad=3.5)
+fig.subplots_adjust(wspace=0.08)
+save(fig, "waves")
