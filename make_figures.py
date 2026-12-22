@@ -32,7 +32,7 @@ def save(fig, name):
 
 
 # 1. the interval
-fig, ax = plt.subplots(figsize=(W * 0.86, W * 0.80))
+fig, ax = plt.subplots(figsize=(W * 0.80, W * 0.74))
 ax.fill([0, 1, 0, -1], [-1, 0, 1, 0], color="#dfe9f5", lw=0)
 ax.annotate("", (1.42, 0), (-1.5, 0), arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.5, color=GRAY))
 ax.annotate("", (0, 1.42), (0, -1.36), arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.5, color=GRAY))
@@ -68,7 +68,7 @@ def parts(b):
 
 T = np.array([parts(b) for b in bs])
 assert max(abs(T[i].sum() - (closed(b) / 2 if b < 1 else 0)) for i, b in enumerate(bs)) < 1e-10
-fig, ax = plt.subplots(figsize=(W, W * 0.62))
+fig, ax = plt.subplots(figsize=(W, W * 0.54))
 ax.axvspan(1, 1.8, color="#f1f1f1", lw=0); ax.axhline(0, color=GRAY, lw=0.4)
 ax.plot(bs, T[:, 2], color=ORANGE, lw=1.0); ax.plot(bs, T[:, 0], color=ORANGE, lw=1.0, ls=(0, (4, 2))); ax.plot(bs, T[:, 1], color=GRAY, lw=1.0)
 ax.plot(bs, T.sum(1), color=BLUE, lw=2.0)
@@ -81,7 +81,7 @@ for t, at, to in (("time on the clock", 0.42, (0.55, 0.66)), ("volume element", 
 save(fig, "cancellation")
 
 # 3. the two weights
-fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60), sharey=True)
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.54), sharey=True)
 r, t = np.meshgrid(np.linspace(0.004, 1, 700), np.linspace(-1, 1, 801))
 inside = r + abs(t) < 0.9995
 cm = LinearSegmentedColormap.from_list("b", ["#f3f8fd", "#c6daf0", "#8db4dd", "#4d86c4", "#235a98", "#0f2f57"])
@@ -124,7 +124,7 @@ def static(b, kind):  # string or wall at the distance b, units 8 pi G mu L^4 an
 
 assert abs(particle(0.4, 0.0) - closed(0.4)) < 1e-9
 assert abs(static(0.3, "string") + 0.105) < 1e-3 and abs(static(0.3, "wall") + math.pi * 0.7**4 * 3.6 / 15) < 1e-3
-fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60))
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.54))
 b = np.r_[np.linspace(0.04, 0.95, 120), 1 - np.geomspace(0.05, 0.004, 40)]
 for v, ls, c in ((0.0, "-", "#0f2f57"), (0.6, (0, (4, 1.6)), "#3f78b8"), (1.0, (0, (1.2, 1.4)), "#3f78b8")):
     axs[0].plot(b, [particle(q, v) for q in b], ls=ls, color=c, label=f"$v={v:g}$")
@@ -162,7 +162,7 @@ def fast(q, N):  # gamma = a sin(2 pi N u) with a^2 (2 pi N)^2 / 8 = q^2
 
 
 assert abs(ratio(lambda z: 0.5) - 1 - 0.25 / 252) < 1e-5 and abs(fast(1.0, 32) / light(1.0) - 1) < 1e-3
-fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60), sharey=True)
+fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.54), sharey=True)
 q = np.linspace(0.02, 2.81, 200)
 axs[0].plot(q, light(q), color=BLUE, label="light, Eq.~(17)")
 for N, mk, fc, pts in ((8, "o", "white", (0.5, 1.4, 2.0, 2.45)), (32, "s", ORANGE, (0.95, 1.7, 2.25, 2.6))):
