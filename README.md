@@ -1,0 +1,19 @@
+# Particles between two events enlarge the spacetime between them: programs
+
+These programs test the results of the paper. Each one stands alone, prints what it finds, and stops with an `AssertionError` if a statement fails.
+
+```
+pip install -r requirements.txt
+python3 1_first_order.py
+```
+
+| Program | What it tests | Time |
+|---|---|---|
+| `1_first_order.py` | Lemma 1 and Theorem 1: the steps of the proof symbolically for every dimension; Theorem 1 against a direct calculation of the volume on random metrics. Theorem 2: the signs of the two weights in 3 to 11 dimensions. Eqs. (12) and (13). | 5 s |
+| `2_plane_waves_and_examples.py` | Theorem 3 on random wave profiles in 3 to 6 dimensions, Eq. (17), waves that oscillate many times. The examples of Sec. V: three dimensions, the string against its exact geometry, a mass deep inside the interval. | 5 s |
+| `3_vacuum_second_order.py` | Eq. (18) and its form in any dimension: exact plane waves, Kasner universes, a random Weyl tensor. | 5 s |
+| `make_figures.py` | Draws the three figures (needs LaTeX). | 5 s |
+
+The first-order results assume a weak field; the programs do not test them beyond that.
+
+The programs were written with the assistance of an AI system (Claude, Anthropic), as stated in the paper.

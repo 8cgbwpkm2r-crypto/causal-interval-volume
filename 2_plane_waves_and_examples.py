@@ -1,0 +1,153 @@
+"""Plane waves of any profile (Theorem 3, Eqs. 15 to 17 of the paper), and the examples of Sec. V.
+
+A. Exact volume in ds^2 = 2 du dv + x.H(u).x du^2 + dx^2: V/V0 = int det(M)^(-1/2) du / same with H = 0,  M = S'S^-1 + Sb'Sb^-1.
+   y.M(u).y is the least value of int (x'^2 + x.H.x) over paths 0 -> y -> 0. Straight paths give tr M <= tr M0 + int w^2 tr H <= tr M0 when
+   tr H <= 0 (null energy condition), so det M <= (tr M/n)^n <= det M0 and V >= V0, if there is no conjugate point.
+   Also V is convex in H, so V[H] >= V[(tr H/n) 1]. Tested on random profiles in n = 1..4, and constant tr H against 3 (1 - x cot x)/x^2.
+B. Fast vacuum wave against null dust of its mean energy, error split in 1/N^2 and higher order.
+C. Three dimensions: the speed at which a particle starts to enlarge the volume.
+D. String: first order against the exact wedge. Mass far inside: 4 G M / b = 4 times the redshift.
+"""
+import math
+
+import numpy as np
+
+rng = np.random.default_rng(5)
+
+
+def volume(H, n, N=2000):
+    """V/V0 for H(u) on [0, 1]; S, S' by RK4 from both ends. Returns (ratio, M on the grid); None after a conjugate point."""
+    u = np.linspace(0, 1, 2 * N + 1)
+    Hs = np.array([H(q) for q in u])
+
+    def run(Hq):
+        h = 1 / N
+        S, D = np.zeros((n, n)), np.eye(n)
+        out = [(S, D)]
+        for k in range(N):
+            a, b, c = Hq[2 * k], Hq[2 * k + 1], Hq[2 * k + 2]
+            k1, l1 = D, a @ S
+            k2, l2 = D + h / 2 * l1, b @ (S + h / 2 * k1)
+            k3, l3 = D + h / 2 * l2, b @ (S + h / 2 * k2)
+            k4, l4 = D + h * l3, c @ (S + h * k3)
+            S, D = S + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4), D + h / 6 * (l1 + 2 * l2 + 2 * l3 + l4)
+            out.append((S, D))
+        return np.array([o[0] for o in out]), np.array([o[1] for o in out])
+
+    S, D = run(Hs)
+    Sb, Db = run(Hs[::-1])
+    Sb, Db = Sb[::-1], Db[::-1]
+    if min(np.linalg.det(S[1:]).min(), np.linalg.det(Sb[:-1]).min()) <= 0:
+        return None
+    M = D[1:-1] @ np.linalg.inv(S[1:-1]) + Db[1:-1] @ np.linalg.inv(Sb[1:-1])
+    M = (M + M.transpose(0, 2, 1)) / 2
+    x = np.arange(1, N) / N
+    assert np.linalg.eigvalsh(M).min() > 0
+    y, y0 = np.r_[0, np.linalg.det(M) ** -0.5, 0], np.r_[0, (x * (1 - x)) ** (n / 2), 0]
+    simpson = lambda q: (q[0] + q[-1] + 4 * q[1:-1:2].sum() + 2 * q[2:-1:2].sum()) / (3 * N)
+    return simpson(y) / simpson(y0), M
+
+
+def profile(n, size, trace):
+    A = [rng.normal(size=(n, n)) * size for _ in range(4)]
+    w, p = rng.uniform(1, 25, 4), rng.uniform(0, 6.3, 4)
+    A = [(a + a.T) / 2 - np.trace(a) / n * np.eye(n) for a in A]
+    return lambda q: sum(a * math.cos(wi * q + pi) for a, wi, pi in zip(A, w, p)) - trace * (1 + math.sin(7 * q)) / n * np.eye(n)
+
+
+print("A. plane waves of any profile")
+for x in (0.5, 1.5, 2.5):
+    r = volume(lambda q: -x * x * np.eye(2), 2)[0]
+    print(f"   null dust, x = {x}: {r:.8f}, closed form 3(1 - x cot x)/x^2 = {3 * (1 - x / math.tan(x)) / x**2:.8f}")
+    assert abs(r - 3 * (1 - x / math.tan(x)) / x**2) < 1e-6
+low, count = 9.0, 0
+for n in (1, 2, 3, 4):
+    for k in range(14):
+        t = 0.0 if k % 2 == 0 else rng.uniform(0, 4)
+        if n == 1 and t == 0:
+            continue
+        H = profile(n, rng.uniform(1, 9), t)
+        a, b = volume(H, n, 600), volume(lambda q: np.trace(H(q)) / n * np.eye(n), n, 600)
+        if a is None:
+            continue
+        assert a[0] >= b[0] - 1e-9 and b[0] >= 1 - 1e-9
+        s = np.linspace(0, 1, 601)
+        for i in (60, 300, 511):  # tr M <= n/(u (1 - u)) + int w^2 tr H, w = straight path of height 1 at u
+            wt = np.minimum(s / s[i], (1 - s) / (1 - s[i])) ** 2 * np.array([np.trace(H(q)) for q in s])
+            assert np.trace(a[1][i - 1]) <= n / (s[i] * (1 - s[i])) + (wt.sum() - (wt[0] + wt[-1]) / 2) / 600 + 1e-4
+        low, count = min(low, a[0]), count + 1
+print(f"   {count} random profiles with tr H <= 0: V/V0 never below its value for the averaged wave, smallest {low:.6f}")
+gap = 9.0
+for k in range(12):
+    n = 2 + k % 2
+    H1, H2 = profile(n, 5, 0), profile(n, 5, 2)
+    a, b, m = volume(H1, n, 400), volume(H2, n, 400), volume(lambda q: (H1(q) + H2(q)) / 2, n, 400)
+    if a and b:
+        gap = min(gap, np.linalg.eigvalsh(m[1] - (a[1] + b[1]) / 2).min(), (a[0] + b[0]) / 2 - m[0])
+print(f"   M concave and V convex in H: smallest margin {gap:+.1e}")
+assert gap > -1e-6
+
+print("B. fast vacuum wave h = a sin(2 pi N u) on 0 < u < 1; null dust of its mean energy gives R_uu / 30 at first order, x^2 = R_uu / 2")
+for N, a in ((8, 0.008), (32, 0.002), (32, 0.0002), (64, 0.001)):
+    w = 2 * math.pi * N
+    H = lambda q: np.diag([1.0, -1.0]) * (-0.5 * a * w * w * math.sin(w * q))
+    r = volume(H, 2, 200 * N)[0]
+    Ruu = 0.5 * a * a * w * w / 2
+    x = math.sqrt(Ruu / 2)
+    print(f"   N = {N}, a = {a}: ratio to first order {(r - 1) / (Ruu / 30):.5f}, to the closed form of null dust {(r - 1) / (3 * (1 - x / math.tan(x)) / x**2 - 1):.5f}")
+    if N == 32 and a == 0.002:
+        assert abs((r - 1) / (Ruu / 30) - 1.0027) < 2e-4
+
+print("C. three dimensions, L = 1, units 8 pi G E")
+gx, gw = np.polynomial.legendre.leggauss(400)
+f3, g3 = lambda r: (1 - r * r) / 2, lambda r: (1 - r - (1 - r**3) / 3) / 2
+
+
+def particle3(b, v):
+    te = (1 - b * b) / (1 + math.sqrt(1 - (1 - v * v) * (1 - b * b)))
+    t = te * gx
+    r = np.sqrt(b * b + v * v * t * t)
+    vr2 = (v * v * t / r) ** 2
+    P = f3(r) - f3((1 + r + t) / 2) - f3((1 + r - t) / 2)
+    Q = 2 / r * (g3(r) - g3((1 + r + t) / 2) - g3((1 + r - t) / 2))
+    return te * np.sum(gw * (P * (1 - vr2) + Q * (v * v - vr2)))
+
+
+assert abs(particle3(0.3, 0.0) + 0.7**3 / 3) < 1e-9  # - (L - b)^3 / 3
+print("   b = 0.3:", ", ".join(f"v = {v}: {particle3(0.3, v):+.4f}" for v in (0.0, 0.5, 0.6, 1.0)))
+assert all(abs(((1 - r) ** 2 - t * t) / (4 * r) - (f3(r) - f3((1 + r + t) / 2) - f3((1 + r - t) / 2) + 2 / r * (g3(r) - g3((1 + r + t) / 2) - g3((1 + r - t) / 2)))) < 1e-12 for r, t in ((0.2, 0.5), (0.6, -0.3), (0.05, 0.9)))
+print("   light: P + Q = ((L - r)^2 - t^2) L / (4 r) >= 0")
+for b in (0.01, 0.3, 0.9):
+    lo, hi = 0.0, 1.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if particle3(b, mid) < 0 else (lo, mid)
+    print(f"   b = {b}: changes sign at v = {lo:.3f}")
+    assert 0.3 < lo < 0.75
+
+print("D. string and far mass in four dimensions, L = 1")
+f4, g4 = lambda r: (1 / r - r * r) / 6, lambda r: (np.log(1 / r) - (1 - r**3) / 3) / 6
+
+
+def string(b):  # T^tt = -T^zz = mu, units 8 pi G mu
+    m, tot = math.sqrt(1 - b * b), 0.0
+    for z, wz in zip(m * gx, m * gw):
+        r = math.hypot(b, z)
+        t = (1 - r) * gx
+        P = f4(r) - f4((1 + r + t) / 2) - f4((1 + r - t) / 2)
+        Q = 2 / r * (g4(r) - g4((1 + r + t) / 2) - g4((1 + r - t) / 2))
+        tot += wz * (1 - r) * np.sum(gw * (P * (1 + z * z / r**2) - Q * (b * b / r**2)))
+    return tot
+
+
+for b in (0.3, 0.5):  # the wedge removed behind the string: angle 8 pi G mu, time extent 2 (L - r)
+    m, wedge = math.sqrt(1 - b * b), 0.0
+    for z, wz in zip(m * gx, m * gw):
+        smax = math.sqrt(1 - z * z) - b
+        s = smax * (gx + 1) / 2
+        wedge -= wz * smax / 2 * np.sum(gw * s * 2 * (1 - np.sqrt((b + s) ** 2 + z * z)))
+    print(f"   string at b = {b}: first order {string(b):+.7f}, exact wedge {wedge:+.7f}")
+    assert abs(string(b) - wedge) < 1e-6
+far = lambda b: 2 * (1 / (6 * b) - 1 / 18 - b * b / 6 + b**3 / 18 + math.log(b) / 3) * 8 * math.pi / (2 * math.pi / 3)
+print("   mass deep inside: dV/V0 divided by 4GM/b:", [round(far(b) * b / 4, 4) for b in (0.1, 0.01, 0.001)])
+assert abs(far(1e-4) * 1e-4 / 4 - 1) < 0.01
