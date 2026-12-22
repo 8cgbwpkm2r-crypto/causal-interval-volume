@@ -26,7 +26,10 @@ x, w = np.polynomial.legendre.leggauss(200)
 closed = lambda b: 2 * (1 / (6 * b) - 1 / 18 - b * b / 6 + b**3 / 18 + math.log(b) / 3)  # Eq. (12) in units 8 pi G M L^3
 
 
-def save(fig, name):
+def save(fig, name, both=False):
+    for _ in range(4 if name != "interval" else 0):  # the saved width is the column width, so that all letters have their true size
+        k = (3.0 if both else 3.404) / (fig.get_tightbbox().width + 0.03)
+        fig.set_size_inches(fig.get_figwidth() * k, fig.get_figheight() * (k if both else 1))
     fig.savefig(f"fig_{name}.pdf", bbox_inches="tight", pad_inches=0.015)
     plt.close(fig)
 
@@ -72,8 +75,8 @@ T = 2 * np.array([parts(b) for b in bs])  # units 8 pi G M L^3
 assert max(abs(T[i].sum() - (closed(b) if b < 1 else 0)) for i, b in enumerate(bs)) < 1e-10
 fig, ax = plt.subplots(figsize=(W, W * 0.54))
 ax.axvspan(1, 1.8, color="#f1f1f1", lw=0); ax.axhline(0, color=GRAY, lw=0.4)
-ax.plot(bs, T[:, 2], color=ORANGE, lw=1.1, label="time on the clock"); ax.plot(bs, T[:, 0], color=ORANGE, lw=1.1, ls=(0, (4, 2)), label="volume element")
-ax.plot(bs, T[:, 1], color=GRAY, lw=1.3, ls=(0, (1.1, 1.3)), label="light cones"); ax.plot(bs, T.sum(1), color=BLUE, lw=2.0, label="sum")
+ax.plot(bs, T[:, 0], color=INK, lw=1.0, ls=(0, (4, 2)), label="volume element"); ax.plot(bs, T[:, 1], color=GRAY, lw=1.3, ls=(0, (1.1, 1.3)), label="light cones")
+ax.plot(bs, T[:, 2], color=ORANGE, lw=1.1, label="time on the clock"); ax.plot(bs, T.sum(1), color=BLUE, lw=2.0, label="sum")
 ax.legend(loc="upper right", borderaxespad=0.6, handlelength=2.0, labelspacing=0.35)
 ax.set_xlim(0.16, 1.8); ax.set_ylim(-1.8, 2.0); ax.set_xticks([0.5, 1, 1.5], ["$0.5$", "$1$", "$1.5$"]); ax.set_yticks([-1, 0, 1, 2], ["$-1$", "$0$", "$1$", "$2$"])
 ax.set_xlabel("distance of the mass from the clock, $b/L$"); ax.set_ylabel(r"$\delta V/(8\pi GML^3)$")
@@ -101,7 +104,7 @@ fig.subplots_adjust(wspace=0.12, right=0.86)
 fig.canvas.draw()
 bar = fig.colorbar(shade, cax=fig.add_axes([0.885, axs[0].get_position().y0, 0.026, axs[0].get_position().height]), ticks=[1e-3, 1e-2, 0.1, 1, 10], extendfrac=0.05)
 bar.ax.set_yticklabels(["$10^{-3}$", "$10^{-2}$", "$10^{-1}$", "$1$", "$10$"]); bar.ax.tick_params(size=2, width=0.4, right=True, left=False, labelsize=7); bar.outline.set_linewidth(0.4); bar.ax.minorticks_off()
-save(fig, "weights")
+save(fig, "weights", both=True)
 
 
 # 4. particles, a string, a wall
@@ -134,13 +137,13 @@ for v, ls, c in ((0.0, "-", "#0f2f57"), (0.6, (0, (5, 1.6)), "#2f7fd0"), (1.0, (
 axs[0].set_yscale("log"); axs[0].set_ylim(1e-6, 30); axs[0].set_yticks([1e-6, 1e-4, 1e-2, 1], ["$10^{-6}$", "$10^{-4}$", "$10^{-2}$", "$1$"]); axs[0].yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
 axs[0].legend(loc="lower left", bbox_to_anchor=(0.0, 0.07), borderaxespad=0.2); axs[0].set_ylabel(r"$\delta V/(8\pi G\mathcal{E}L^3)$")
 bt = b[::4]
-axs[1].plot(bt, [static(q, "string") for q in bt], color="#0f2f57", label=r"string, $\mu$"); axs[1].plot(bt, [static(q, "wall") for q in bt], color="#2f7fd0", ls=(0, (5, 1.6)), label=r"wall, $\sigma$")
-axs[1].plot([1, 1.4], [0, 0], color="#0f2f57"); axs[1].plot([1, 1.4], [0, 0], color="#2f7fd0", ls=(0, (5, 1.6))); axs[1].axhline(0, color=GRAY, lw=0.4, zorder=0); axs[1].set_ylim(-0.6, 0.1); axs[1].legend(loc="lower right", borderaxespad=0.3)
-axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True); axs[1].set_yticks([-0.4, -0.2, 0], ["$-0.4$", "$-0.2$", "$0$"])
-axs[1].yaxis.set_label_position("right"); axs[1].set_ylabel(r"$\delta V/(8\pi G\mu L^4)$ or $\delta V/(8\pi G\sigma L^5)$", fontsize=7, labelpad=3)
+axs[1].plot(bt, [static(q, "string") for q in bt], color="#0f2f57", label=r"$8\pi G\mu L^4$ (string)"); axs[1].plot(bt, [static(q, "wall") for q in bt], color="#2f7fd0", ls=(0, (5, 1.6)), label=r"$8\pi G\sigma L^5$ (wall)")
+axs[1].plot([1, 1.4], [0, 0], color="#0f2f57"); axs[1].plot([1, 1.4], [0, 0], color="#2f7fd0", ls=(0, (5, 1.6))); axs[1].axhline(0, color=GRAY, lw=0.4, zorder=0); axs[1].set_ylim(-0.74, 0.1); axs[1].legend(loc="lower right", borderaxespad=0.3, title=r"$\delta V$ in units of", title_fontsize=7, handlelength=1.5, handletextpad=0.5)
+axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True); axs[1].set_yticks([-0.6, -0.4, -0.2, 0], ["$-0.6$", "$-0.4$", "$-0.2$", "$0$"])
+axs[1].yaxis.set_label_position("right"); axs[1].set_ylabel(r"$\delta V$", labelpad=3)
 for a_, tag, title in ((axs[0], "a", "particle"), (axs[1], "b", "tension")):
-    a_.axvspan(1, 1.4, color="#f1f1f1", lw=0, zorder=0); a_.set_xlim(0, 1.4); a_.set_xticks([0, 0.5, 1], ["$0$", "$0.5$", "$1$"]); a_.set_xlabel("$b/L$")
-    a_.text(1.2, 0.5, "zero", transform=a_.get_xaxis_transform(), rotation=90, ha="center", va="center", fontsize=7.5, color=GRAY) if tag == "a" else None
+    a_.axvline(1, ymin=0 if tag == "a" else 0.33, color=GRAY, lw=0.5, ls=":", zorder=0); a_.set_xlim(0, 1.4); a_.set_xticks([0, 0.5, 1], ["$0$", "$0.5$", "$1$"]); a_.set_xlabel("$b/L$")
+    a_.text(1.2, 0.5, "zero", transform=a_.get_xaxis_transform(), rotation=90, ha="center", va="center", fontsize=7.5, color=INK) if tag == "a" else None
     a_.set_title(f"({tag}) {title}", fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.10)
 save(fig, "sources")
@@ -218,6 +221,6 @@ axs[1].plot(tv, uv, color=BLUE); axs[1].plot([1], [now], "o", color=ORANGE, ms=3
 axs[1].set_xscale("log"); axs[1].set_xlim(1e-8, 6); axs[1].set_xticks([1e-6, 1e-3, 1], ["$10^{-6}$", "$10^{-3}$", "$1$"]); axs[1].xaxis.set_minor_locator(matplotlib.ticker.NullLocator()); axs[1].set_xlabel("age / present age")
 for a_ in axs:
     a_.axhline(1, color=GRAY, lw=0.4, zorder=1); a_.set_ylim(0.68, 1.55); a_.set_yticks([0.8, 1, 1.2, 1.4], ["$0.8$", "$1$", "$1.2$", "$1.4$"])
-axs[0].set_title(r"(a) $p=w\rho$", fontsize=8, pad=3.5); axs[1].set_title("(b) our universe", fontsize=8, pad=3.5)
+axs[0].set_title(r"(a) pressure $w\rho$", fontsize=8, pad=3.5); axs[1].set_title("(b) our universe", fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.08)
 save(fig, "universe")
