@@ -1,13 +1,13 @@
 """Strong fields, event by event (Theorems 7 and 8 and the example of Sec. VIII). G = 1.
 
 ds^2 = -N^2 du dv + r^2 dOmega^2, u and v the times of emission and return of light on the central clock, x = (v - u)/2.
-A. Static bodies: d(rN)/dx >= 1, and random bodies integrated directly.
+A. Static bodies: d(rN)/dx >= 1, and random bodies integrated directly. A body with a singular surface that light reaches: less volume (why Theorem 7 needs a compact interval).
 B. Dust: the algebra of Step 4 of the proof, a search for a shell with a negative contribution, and the whole formula K = (1/2) int K_s dn (K_s: contribution of a shell) on inhomogeneous clouds,
    the left side from the light rays, the right side from the motion of the shells.
-C. Two flat balls joined along a thin shell: less volume.
+C. Two flat balls joined along a thin shell: less volume. Smooth closed dust without crossing shells: r N < x for an event beyond the largest sphere.
 D. Matter with pressure in strong fields (no proof): r N >= x in random strong fields if r grows outwards, p_t >= 0 and rho >= |p_r|; exceptions if the last two fail.
 E. Weak fields: r N >= x at first order, Eq. (30).
-Run time about 40 s with four processes.
+Run time about 110 s with four processes.
 """
 import math
 import time
@@ -16,7 +16,8 @@ from multiprocessing import Pool
 
 import numpy as np
 import sympy as sp
-from scipy.integrate import cumulative_simpson
+from scipy.integrate import cumulative_simpson, solve_ivp
+from scipy.optimize import brentq
 
 warnings.filterwarnings("ignore")
 rng = np.random.default_rng(1)
@@ -40,8 +41,15 @@ def static_bodies():
         ln = cumulative_simpson((M / R**2 + 4 * math.pi * R * pr) / (1 - 2 * M / R), x=R, initial=0)
         x = cumulative_simpson(np.exp(-ln) / np.sqrt(1 - 2 * M / R), x=R, initial=0)
         low = min(low, (R * np.exp(ln) - x)[1:].min() + 1)
-    print("A. static bodies: formula for d(rN)/dx correct; 300 random bodies: least r N - x = %.1e" % (low - 1))
+    print("A. static bodies: formula for d(rN)/dx correct; 300 random bodies: least r N - x = %.1e (the integrals start at r = 1e-6)" % (low - 1))
     assert low > 1 - 1e-6
+    r = 1 - np.linspace(1, 0, 400001)[:-1] ** 2  # 2 m = r^3, p_r = 0, singular at r = 1
+    N = (1 - r * r) ** -0.25
+    x = np.r_[0, np.cumsum(np.diff(r) / 2 * (1 / (N * np.sqrt(1 - r * r)))[[*range(1, len(r))]] + np.diff(r) / 2 * (1 / (N * np.sqrt(1 - r * r)))[:-1])]
+    y = 4 * math.pi * r**2 * N / np.sqrt(1 - r * r) * np.maximum(5 - 2 * x, 0)
+    v = np.sum((y[1:] + y[:-1]) / 2 * np.diff(r)) / (math.pi * 5**4 / 24)
+    print("   body with a singular surface at r_1: r N >= x inside, light arrives after %.3f r_1, V/V0 = %.3f for tau = 5 r_1" % (x[-1], v))
+    assert (r * N - x).min() > -1e-9 and abs(v - 0.775) < 2e-3
 
 
 def J_(R, M, O):  # J(R, M) = int_R^O (1/r-1/O)^2/(1-2M/r)^2 dr
@@ -147,6 +155,42 @@ def balls(T, n=700):
     return np.sum(k * y2) / np.sum(k * x * x)
 
 
+def order(T, n=4001):
+    """two balls: radial geodesics from p that cross the shell at the times s keep their order in the second ball until they leave the interval, and do not meet the shell again.
+    Returns the least distance of neighbours times n (it is linear in t, so that both ends are enough) and the least distance from the shell"""
+    al = brentq(lambda a: a + math.cos(a) - T / 2, 0, 0.7391)
+    s = np.linspace(-al, al, n)
+    v, shell = np.cos(s) / (s + T / 2), -np.sin(s)
+    u = (v - shell) / (1 - v * shell)  # speed relative to the shell
+    w = (u - shell) / (1 - u * shell)  # speed towards the opposite centre
+    end = (np.cos(s) + w * s - math.cos(al) + al) / (1 + w)
+    r = lambda k, t: np.cos(s[k]) - w[k] * (t - s[k])
+    a, b = np.arange(n - 1), np.arange(1, n)
+    first, last = s[1:], np.minimum(end[1:], end[:-1])
+    t = s + np.linspace(0, 1, 40)[1:, None] * (end - s)
+    return min((r(b, first) - r(a, first)).min(), (r(b, last) - r(a, last))[last >= first].min()) * n, (np.cos(t) - np.cos(s) + w * (t - s)).min()
+
+
+def beyond_largest_sphere(chi):
+    """dust at rest at t = 0, r = sin(chi) then, 2m(r) = 0.001 r^3 + 0.999 ((r - 0.85)/0.15)^2 (second term for r > 0.85), largest sphere r = 1 at chi = pi/2; event at t = 0.
+    Returns r N/x from the two radial light rays, and the least distance between neighbouring shells in the triangle (relative to t = 0): positive means that shells do not cross"""
+    M2 = lambda r: 0.001 * r**3 + (0.999 * ((r - 0.85) / 0.15) ** 2 if r > 0.85 else 0)
+    A = lambda c: math.sqrt(math.sin(c) ** 3 / M2(math.sin(c)))
+    W = lambda c: math.copysign(math.sqrt(max(1 - M2(math.sin(c)) / math.sin(c), 0)), math.cos(c))
+
+    def width(c, t):  # (dr/dchi)/W, the proper distance per dchi
+        if abs(c - math.pi / 2) < 1e-4:
+            return (width(math.pi / 2 - 1.01e-4, t) + width(math.pi / 2 + 1.01e-4, t)) / 2
+        a = A(c)
+        e = brentq(lambda y: (y + math.sin(y)) / 2 - abs(t) / a, 0, math.pi)
+        return (math.cos(c) * math.cos(e / 2) ** 2 + math.sin(c) * math.tan(e / 2) * abs(t) / a**2 * (A(c + 1e-5) - A(c - 1e-5)) / 2e-5) / W(c)
+
+    ray = solve_ivp(lambda c, y: [-width(c, y[0]), -(width(c, y[0] + 1e-5) - width(c, y[0] - 1e-5)) / 2e-5], (chi, 1e-3), [0, 0], rtol=1e-8, atol=1e-10, max_step=0.02, dense_output=True)
+    x, lnN = ray.y[0, -1] + 1e-3, -ray.y[1, -1]  # the other ray is the mirror image
+    near = min(width(c, f_ * ray.sol(c)[0]) / width(c, 0) for c in np.linspace(0.05, chi, 60) for f_ in (0, 0.5, 0.8, 1))
+    return math.sin(chi) * math.exp(lnN) / x, near
+
+
 def cloud():
     c = [(10 ** rng.uniform(-1.2, 1.3), rng.uniform(0, 1), rng.uniform(0, 0.5), rng.uniform(0.05, 0.5), rng.uniform(0.05, 0.5), rng.uniform(-1, 1)) for _ in range(rng.integers(1, 4))]
     return lambda t, x: sum(a * np.exp(-(((t - t0 - be * x) / wt) ** 2) - ((x - x0) / wx) ** 2) for a, t0, x0, wt, wx, be in c)
@@ -185,11 +229,16 @@ def solve(n, sig, pt):
     return rr, oo
 
 
+def fields(sig, pt, n):
+    (r1, o1), (r2, o2) = solve(n, sig, pt), solve(2 * n, sig, pt)
+    return (4 * r2[::2, ::2] - r1) / 3, (4 * o2[::2, ::2] - o1) / 3, r1  # r and ln N; the scheme is of second order
+
+
 def look(sig, pt, n=100):
-    """least y/x - 1 over events whose whole triangle is regular and obeys the null energy condition; does r grow outwards there?"""
+    """events whose whole triangle is regular, has r growing outwards and no negative energy along light rays, except in the strip x < 0.03 next to the clock (tau = 1), which is not examined.
+    Returns their number and the least r N/x - 1, the least ratio of r N - x to its first-order value (from the same sources, 1000 times weaker) where the latter exceeds 0.003 x, the largest 2m/r and the largest x"""
     with np.errstate(all="ignore"):
-        (r1, o1), (r2, o2) = solve(n, sig, pt), solve(2 * n, sig, pt)
-        R, O = (4 * r2[::2, ::2] - r1) / 3, (4 * o2[::2, ::2] - o1) / 3  # the scheme is of second order
+        R, O, r1 = fields(sig, pt, n)
         e = np.arange(n + 1) / n
         U, V = np.meshgrid(e, e, indexing="ij")
         x, h = (V - U) / 2, 1 / n
@@ -197,24 +246,23 @@ def look(sig, pt, n=100):
         d1 = lambda Z, ax: (np.roll(Z, -1, ax) - np.roll(Z, 1, ax)) / 2 / h  # noqa: E731
         d2 = lambda Z, ax: (np.roll(Z, -1, ax) - 2 * Z + np.roll(Z, 1, ax)) / h**2  # noqa: E731
         Tu, Tv = (-(d2(R, ax) - 2 * d1(R, ax) * d1(O, ax)) / (4 * math.pi * R) / E for ax in (0, 1))
-        good = np.isfinite(Tu) & np.isfinite(Tv) & (r1 > 0.02 * x) & (abs(O) < 5) & (np.minimum(Tu, Tv) > -1e-3)
-        pr = (d1(R, 1) > 0) & (d1(R, 0) < 0)
-        neg = Tu * Tv - (sig((U + V) / 2, x) / 2) ** 2 < -1e-3  # radial tension
+        good = np.isfinite(Tu) & np.isfinite(Tv) & (r1 > 0.02 * x) & (abs(O) < 5) & (np.minimum(Tu, Tv) > -1e-3) & (d1(R, 1) > 0) & (d1(R, 0) < 0)
         good[:, -1] = good[0] = False
-        near = (x <= 0.1) & (x >= 0)
-        good |= near
-        pr |= near
+        good |= (x < 0.03) & (x >= 0)
         for d in range(1, n + 1):
             i = np.arange(n + 1 - d)
             good[i, i + d] &= good[i + 1, i + d] & good[i, i + d - 1]
-            pr[i, i + d] &= pr[i + 1, i + d] & pr[i, i + d - 1]
-        K = good & (x > 0.12)
-        Y = R * np.sqrt(E)
-        inner = K & (np.arange(n + 1)[None, :] < n - 1) & (np.arange(n + 1)[:, None] > 1) & np.roll(K, -1, 1) & np.roll(K, 1, 0)
-    res = []
-    for Q in (inner & pr, inner & ~pr):
-        res.append((np.min((Y / np.where(x > 0, x, 1) - 1)[Q], initial=9), bool((neg & Q).any())))
-    return res
+        K = good & (x >= 0.03)
+        K &= (np.arange(n + 1)[None, :] < n - 1) & (np.arange(n + 1)[:, None] > 1) & np.roll(K, -1, 1) & np.roll(K, 1, 0)
+        if not K.any():
+            return None
+        q = np.where(x > 0, x, 1)
+        Y = R * np.exp(O) / q - 1
+        R3, O3, _ = fields(lambda t, y: sig(t, y) / 1000, lambda t, y: pt(t, y) / 1000, n)
+        first = 1000 * (R3 * np.exp(O3) / q - 1)
+        big = K & (first > 0.003)
+        mass = 1 + 4 * d1(R, 0) * d1(R, 1) / E  # 2m/r
+    return K.sum(), Y[K].min(), min((Y / np.where(first == 0, 1, first))[big], default=9), mass[K].max(), x[K].max()
 
 
 def weak(n=200):
@@ -253,9 +301,9 @@ def matter(seed):
     for _ in range(60):  # 60 pairs of random sources for each of four seeds
         s1, p1 = cloud(), cloud()
         for name, sg, pp in (("no transverse pressure", s1, zero), ("transverse pressure only", zero, p1), ("both", s1, p1), ("transverse tension", s1, lambda t, x: -p1(t, x))):
-            y = look(sg, pp)[0][0]
-            if y < 9:
-                out.append((name, y))
+            y = look(sg, pp)
+            if y:
+                out.append((name, *y))
     return out
 
 
@@ -271,15 +319,24 @@ if __name__ == "__main__":
     assert abs(a[:, 0] - a[:, 1]).max() < 6e-3 and a[:, 2].min() >= 0 and a[:, 0].min() > -1e-4
     print("C. two balls and a shell, tau/r_max = 2, 2.8, 2.95, pi: V/V0 = %.4f %.4f %.4f %.4f" % tuple(v))
     assert abs(v[0] - 1) < 1e-9 and abs(v[1] - 0.985) < 5e-4 and abs(v[2] - 0.9597) < 5e-4 and abs(v[3] - 256 / 3 / math.pi**4) < 3e-3
-    print("D. random matter with r growing outwards (energy along light rays not negative)")
-    good = 0
+    q = [order(T) for T in np.linspace(2.05, 2.956, 40)]
+    print("   causal geodesics from p in the second ball, tau up to 2.956 r_max: least distance of neighbours (per step 1/n of the crossing time) %.3f > 0, they do not meet the shell again (%.0e)" % (min(x[0] for x in q), min(x[1] for x in q)))
+    assert min(x[0] for x in q) > 0.01 and min(x[1] for x in q) > -1e-9
+    for chi, want in ((2.6, 0.946), (2.7, 0.873)):
+        q = beyond_largest_sphere(chi)
+        print("   smooth closed dust, event at r = sin %.1f beyond the largest sphere: r N/x = %.4f, shells do not cross (least relative distance %.2f)" % (chi, *q))
+        assert abs(q[0] - want) < 1e-3 and q[1] > 0.05
+    print("D. random matter with r growing outwards (energy along light rays not negative), 240 pairs of sources")
+    keep = [q for q in b if q[0] != "transverse tension"]
     for name in sorted({q[0] for q in b}):
-        ys = [q[1] for q in b if q[0] == name]
-        good += len(ys) if name != "transverse tension" else 0
-        print("   %-26s %3d solutions, least r N/x - 1 = %+.1e" % (name, len(ys), min(ys)))
-        assert (min(ys) < -0.01) if name == "transverse tension" else (min(ys) > -1e-6)
-    print("   %d solutions without tension, no exception" % good)
+        ys = [q for q in b if q[0] == name]
+        print("   %-26s %3d solutions with such events, least r N/x - 1 = %+.1e, least (r N - x)/first order = %.2f" % (name, len(ys), min(q[2] for q in ys), min(q[3] for q in ys)))
+        assert (min(q[2] for q in ys) < -0.01) if name == "transverse tension" else (min(q[2] for q in ys) > -1e-6)
+    m, x = (np.array([q[i] for q in keep]) for i in (4, 5))
+    print("   without tension: %d of 720 solutions, %d events, no exception; largest 2Gm/r of a solution: median %.2f; largest x/tau: median %.2f, maximum %.2f" % (len(keep), sum(q[1] for q in keep), np.median(m), np.median(x), x.max()))
+    assert len(keep) > 700 and min(q[3] for q in keep) > 0
     r, o = solve(400, lambda t, x: 95 * np.exp(-(((t - 0.5) / 0.1) ** 2) - (x / 0.05) ** 2), lambda t, x: 0 * (t + x))
     low = math.exp(o[0, 400]) * r[0, 400] / 0.5
-    print("   negative energy along light rays: r grows outwards, r N/x = %.3f" % low)
-    assert low < 0.8 and good > 200
+    slope = 400 * np.nanmin(np.r_[(r[:-1] - r[1:]).ravel(), (r[:, 1:] - r[:, :-1]).ravel()])
+    print("   negative energy along light rays: r grows outwards everywhere (least slope %.3f), r N/x = %.3f" % (slope, low))
+    assert low < 0.8 and slope > 0

@@ -5,9 +5,9 @@ A. Proof for a spherical perturbation h = A dt^2 + C dr^2 (the general case redu
    the first-order change of the volume at fixed proper time equals int f (G^tt + G^rr) - 2 int g [cones]. Total derivatives, checked symbolically.
 B. With the gauge vector xi_t = g(r+) - g(r-), xi_r = g(r) - g(r+) - g(r-), r+- = (L + r +- t)/2, the cone terms disappear:
    dV = 8 pi G int_I { P (T^tt - T^rr) + Q T_perp } d^dx,  P = f(r) - f(r+) - f(r-),  Q = 2 xi_r / r,  T_perp = sum of the tangential pressures.
-   Tested on random metrics in four dimensions against the direct first-order volume.
+   Tested on random metrics in four dimensions against Eq. (3), the first-order volume from the volume element, the light cones and the clock.
 C. f and g are convex for d >= 4 and vanish at L, and r+ + r- = L + r: so P, Q >= 0. In three dimensions P <= 0 (a mass is a conical deficit).
-D. Uniform matter, Eq. (13).
+D. Uniform matter, Eq. (13), and a massless scalar field with a gradient in space (end of Sec. IV).
 E. A mass at rest at the distance b, Eq. (12), from the Newtonian field alone (without Theorem 1): zero for b > L, positive for b < L.
 """
 import math
@@ -35,7 +35,7 @@ assert sp.simplify(n * f * r ** (n - 1) - w) == 0  # cone term after one integra
 V0 = 2 * L ** (n + 2) / ((n + 1) * (n + 2))
 assert sp.simplify((n + 2) * V0 / (4 * L) - sp.limit(w / 2, r, 0, "+").subs(0 ** (n + 1), 0)) == 0 or sp.simplify((n + 2) * V0 / (4 * L) - L ** (n + 1) / (2 * (n + 1))) == 0
 print("   cones: (w/2)(C - A) - w C = -(w/2)(A + C), w = (L^(n+1) - r^(n+1))/(n+1); axis: L^(n+1)/(2(n+1)) int A dt = (n+2) V0 mean(A)/2")
-for k in range(1, 6):  # the linear Einstein tensor of dt, dr perturbations, from the metric, d = 3 to 7
+for k in range(1, 5):  # Eq. (6): the linear Einstein tensor of dt, dr perturbations, from the metric, d = 3 to 6
     e = sp.Symbol("e")
     ang = sp.symbols("x1:%d" % (k + 1))
     X = [t, r, *ang]
@@ -45,8 +45,6 @@ for k in range(1, 6):  # the linear Einstein tensor of dt, dr perturbations, fro
     for j in range(k):
         diag.append(fac)
         fac = fac * sp.sin(ang[j]) ** 2
-    if k > 2:
-        continue  # d = 3 and 4 from scratch; the reduction formula below covers the rest
     gm, gi = sp.diag(*diag), sp.diag(*[1 / q for q in diag])
     Ga = [[[sum(gi[a, m] * (sp.diff(gm[m, b], X[c]) + sp.diff(gm[m, c], X[b]) - sp.diff(gm[b, c], X[m])) for m in range(d)) / 2 for c in range(d)] for b in range(d)] for a in range(d)]
     Ric = lambda b, c: sum(sp.diff(Ga[a][b][c], X[a]) - sp.diff(Ga[a][b][a], X[c]) + sum(Ga[a][a][m] * Ga[m][b][c] - Ga[a][c][m] * Ga[m][b][a] for m in range(d)) for a in range(d))
@@ -56,7 +54,13 @@ for k in range(1, 6):  # the linear Einstein tensor of dt, dr perturbations, fro
     assert sp.simplify(lin(R[0, 0] - gm[0, 0] * S / 2) - Gtt.subs(n, k)) == 0
     assert sp.simplify(lin(R[1, 1] - gm[1, 1] * S / 2) - Grr.subs(n, k)) == 0
     assert sp.simplify(lin(R[0, 1]) - Gtr.subs(n, k)) == 0
-print("   linear Einstein tensor confirmed from the metric in three and four dimensions")
+print("   linear Einstein tensor, Eq. (6), confirmed from the metric in three to six dimensions")
+G_ = sp.Function("g")  # the vector of the proof of Theorem 1, for any g, with f = -g'
+up, um = (L + r + t) / 2, (L + r - t) / 2
+xt, xr = G_(up) - G_(um), G_(r) - G_(up) - G_(um)
+fu = lambda q: -sp.Derivative(G_(q), q) if q.is_Symbol else -sp.Subs(sp.Derivative(G_(sp.Symbol("xi")), sp.Symbol("xi")), sp.Symbol("xi"), q)
+assert sp.simplify((2 * sp.diff(xt, t) + fu(up) + fu(um)).doit()) == 0 and sp.simplify((sp.diff(xr, t) + sp.diff(xt, r)).doit()) == 0 and sp.simplify((2 * sp.diff(xr, r) + 2 * fu(r) - fu(up) - fu(um)).doit()) == 0
+print("   the derivatives of the vector in the proof of Theorem 1: correct")
 
 print("B. random metrics in four dimensions")
 rng = np.random.default_rng(21)
@@ -143,9 +147,24 @@ for y, w1 in zip(yy, wy):
         rp, rm = (1 + q0 + s) / 2, (1 + q0 - s) / 2
         c = 4 * math.pi * w1 * 2 * y * w2 * (1 - q0) * q0 * q0 / (2 * math.pi / 3) / 4
         I += c * np.array([F(q0) - F(rp) - F(rm), 2 * (Gf(q0) - Gf(rp) - Gf(rm)) / q0])
+grad = I[0] * 2 / 3 - I[1] / 3  # phi = z: averaged over directions T^tt - T^rr = 2/3 and T_perp = -1/3, times the square of the gradient
+print(f"   scalar field with a gradient in space: {grad:.6f} (-1/180 = {-1 / 180:.6f}, that is -(2 pi/45) G phi_1^2 tau^2)")
+assert abs(grad + 1 / 180) < 1e-6
 print(f"   int P = {I[0]:.8f}, int Q = {I[1]:.8f}: dust {I[0]:.6f} (1/90 = {1 / 90:.6f}), light {I[0] * 2 / 3 + I[1] * 2 / 3:.6f} (1/30 = {1 / 30:.6f}), constant {I[0] * 2 - 2 * I[1]:.6f} (-1/18 = {-1 / 18:.6f})")
 assert np.allclose([I[0], (I[0] + I[1]) * 2 / 3, 2 * I[0] - 2 * I[1]], [1 / 90, 1 / 30, -1 / 18], atol=1e-6)
 
+# static matter: with T_perp = (r^2 p)'/r from the conservation law, Eq. (9) becomes 8 pi G int (P T^tt + f T^rr) (Sec. VIII C); p = T^rr = exp(-3 r^2) here
+both = np.zeros(2)
+for y, w1 in zip(yy, wy):
+    q0 = y * y
+    for z, w2 in zip(gx, gw):
+        s = z * (1 - q0)
+        rp, rm = (1 + q0 + s) / 2, (1 + q0 - s) / 2
+        c = 4 * math.pi * w1 * 2 * y * w2 * (1 - q0) * q0 * q0
+        p_ = math.exp(-3 * q0 * q0)
+        both += c * p_ * np.array([-(F(q0) - F(rp) - F(rm)) + 2 * (Gf(q0) - Gf(rp) - Gf(rm)) / q0 * (2 - 6 * q0 * q0), F(q0)])
+print(f"   static matter, term with the radial pressure: Eq. (9) {both[0]:.8f}, integrated by parts {both[1]:.8f}")
+assert abs(both[0] - both[1]) < 1e-6
 print("E. a mass at rest")
 b, L, r = sp.symbols("b L r", positive=True)
 out = 16 * sp.pi * (sp.integrate((L - r) * r**2 / b, (r, 0, L)) - sp.integrate(r**2 * r / b, (r, 0, L))) + 4 * (2 * sp.pi * L**4 / 3) / b

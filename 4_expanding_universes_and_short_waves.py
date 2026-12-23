@@ -127,8 +127,34 @@ for _ in range(40):
     lo, hi = ((lo + hi) / 2, hi) if ours((lo + hi) / 2) > 1 else (lo, (lo + hi) / 2)
 age = lambda am: quad(lambda s: s / E_(s), 0, am, limit=200)[0]
 print(f"   it falls to 1 at a = {lo:.3f}, at {age(lo) / age(1):.3f} times the present age")
-assert 1.05 < ours(1.0) < 1.15
-print("E. a mass outside and the area of the edge at fixed proper time, units G M L^2 / b: volume element, light cones, clock:", 8, -16, 8, "sum", 8 - 16 + 8)
+assert abs(ours(1.0) - 1.112) < 2e-3 and abs(age(lo) / age(1) - 1.39) < 0.01
+begin = lambda w_: ratio(np.maximum(1 + x, 1e-300) ** (1 / (1 + 3 * w_)), 4) - 1
+lo, hi = -0.3, 0.0
+for _ in range(40):
+    lo, hi = (lo, (lo + hi) / 2) if begin((lo + hi) / 2) > 0 else ((lo + hi) / 2, hi)
+print(f"   from the beginning V = V0 at p = {lo:.4f} rho, where a grows as the power {2 / (3 * (1 + lo)):.4f} of the time")
+assert abs(lo + 0.186) < 1e-3
+low, (gn, gv) = 9, np.polynomial.legendre.leggauss(80)
+for d in (4, 5, 6, 7, 8, 11):  # closed and open space, universes of dust: r N^(2/(d-2)) / x; for d > 4 a test and not a theorem
+    m_ = (d - 3) / 2
+    for _ in range(3000):
+        p_ = rng.uniform(0, math.pi / 2)
+        X_ = min(rng.uniform(0, 1) * (math.pi / 2 - p_) / m_, 3.14)
+        z_ = 1 + rng.exponential() * rng.choice([0.01, 1, 5])
+        Y_ = rng.uniform(0, 1) * math.atanh(1 / z_) / m_
+        for f_, S_, X1 in ((lambda e_: np.cos(m_ * e_ - p_) / math.cos(p_), math.sin(X_), X_), (lambda e_: np.cosh(m_ * e_) + z_ * np.sinh(m_ * e_), math.sinh(Y_), Y_)):
+            low = min(low, S_ * (f_(X1) * f_(-X1)) ** (-1 / m_ / (d - 2)) / (np.sum(gv * f_(X1 * gn) ** (1 / m_)) * X1 / 2))
+print(f"   closed and open universes of dust, d = 4 to 11: least value of r N^(2/(d-2)) / x = {low:.9f}")
+assert low > 1 - 1e-9
+# E. a mass M outside at the distance b, field h_tt = h_xx = h_yy = h_zz = 2 G M / distance: area of the edge at fixed proper time, units pi G M L^2 / b.
+# Edge r = L + (shift), shift = -(alpha + beta)/2 with alpha = beta = int h_kk/2 dr = int 2/distance dr; the clock shows 2 L (1 - 1/b), so that L grows by the factor 1 + 1/b
+c_, wc_ = np.polynomial.legendre.leggauss(60)
+b_ = 1.7
+dist = lambda r_, m: np.sqrt(r_ * r_ + b_ * b_ - 2 * r_ * b_ * m)
+r_, wr_ = (c_ + 1) / 2, wc_ / 2
+area = [2 * math.pi * np.sum(wc_ * 2 / dist(1.0, c_)), 2 * math.pi * np.sum(wc_ * -2 * np.array([np.sum(wr_ * 2 / dist(r_, m)) for m in c_])), 4 * math.pi * 2 / b_]
+print("E. a mass outside, first-order change of the area of the edge in units pi G M L^2 / b, from the metric on the edge, the light cones and the clock: %.6f %.6f %.6f, sum %.0e" % (*(q * b_ / math.pi for q in area), sum(area)))
+assert abs(sum(area)) < 1e-10
 
 print("F. fast waves with rotating polarization, against light with R_uu = <gamma'^2>/2")
 for n in (8, 16, 32):
@@ -153,6 +179,3 @@ for n in (8, 16, 32):
     v1, v2 = vol(H), vol(lambda u: -0.25 * ww(u) * np.eye(2))
     print(f"   {n} turns: wave {v1:.5f}, light {v2:.5f}, difference of the increases {(v1 - v2) / (v2 - 1):+.4f}")
 assert abs((v1 - v2) / (v2 - 1)) < 0.02
-
-G_, c_l, l0 = 6.674e-11, 2.998e8, 1.616e-35
-print(f"G. counting: the mass at 1 m with 4 G M / b equal to the change 4 l0 / tau from an error l0 of a proper time of 1 s: {l0 / c_l * c_l**2 / G_:.1e} kg")

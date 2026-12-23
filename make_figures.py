@@ -1,4 +1,6 @@
-"""The eight figures of the paper, from its formulas. Needs LaTeX. Run: python3 make_figures.py"""
+"""The eight figures of the paper, from its formulas. Needs LaTeX. Run: python3 make_figures.py
+Figures 1 and 6(b), (c) use the pictures render_*.png, which render_spacetime.py calculates with Blender; here only the letters are added."""
+import json
 import math
 import os
 
@@ -34,27 +36,27 @@ def save(fig, name, both=False):
     plt.close(fig)
 
 
-# 1. the interval
-fig, ax = plt.subplots(figsize=(W * 0.84, W * 0.76))
-ax.fill([0, 1, 0, -1], [-1, 0, 1, 0], color="#dfe9f5", lw=0)
-arrow = dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.5, color=GRAY)
-ax.annotate("", (1.45, 0), (-1.5, 0), arrowprops=arrow, zorder=1)
-ax.annotate("", (0, 1.45), (0, 1.0), arrowprops=arrow, zorder=1)
-ax.plot([0, 0], [-1.36, -1.0], color=GRAY, lw=0.5, zorder=1)
-ax.plot([0, 1, 0, -1, 0], [-1, 0, 1, 0, -1], color=INK, lw=0.9)
-ax.plot([0, 0], [-1, 1], color=INK, lw=1.7, zorder=3)
-s = np.linspace(-1.22, 1.22, 9)
-ax.plot(0.40 + 0.25 * s, s, color=BLUE, lw=1.6, zorder=4)
-ax.plot(-1.24 + 0.16 * s, s, color=ORANGE, lw=1.6, ls=(0, (4, 2)), zorder=4)
-ax.plot([0, 0], [-1, 1], "o", color=INK, ms=3.6, zorder=5)
-for a, b, t, k in ((1.47, -0.02, "$x$", dict(ha="left")), (0.05, 1.45, "$t$", dict(ha="left")), (-0.09, 1.09, "$q$", dict(ha="right")), (-0.09, -1.11, "$p$", dict(ha="right")),
-                   (1.03, -0.12, "$L$", dict(ha="left")), (-0.06, 0.24, "clock", dict(ha="right")), (0.76, 1.12, "enlarges $V$", dict(ha="left")), (-1.40, 1.36, "no effect", dict(ha="left")),
-                   (-0.66, 0.52, "cone of $q$", dict(ha="center", rotation=45, fontsize=7)), (-0.66, -0.52, "cone of $p$", dict(ha="center", rotation=-45, fontsize=7))):
-    ax.text(a, b, t, **{"va": "center", "fontsize": 8, "color": INK, **k})
-ax.set_xlim(-1.56, 1.60); ax.set_ylim(-1.40, 1.50); ax.set_aspect("equal"); ax.axis("off")
-save(fig, "interval")
+# 1. the interval, rendered by render_spacetime.py; here only the letters are added, at the places that the camera of the rendering gives
+def rendered(ax, name):
+    im = plt.imread(f"render_{name}.png")
+    ax.imshow(im, extent=(0, im.shape[1] / im.shape[0], 0, 1), interpolation="lanczos")
+    ax.set_aspect("equal"); ax.axis("off")
+    return {k: (x_ * im.shape[1] / im.shape[0], y_) for k, (x_, y_) in PLACES[name].items()}
 
-# 2. the three contributions for a mass at rest, Newtonian field h_tt = h_xx = h_yy = h_zz = 2 G M / distance; units 16 pi G M L^3
+
+PLACES = json.load(open("render_places.json"))
+fig, ax = plt.subplots(figsize=(W, W * 0.80))
+at = rendered(ax, "interval")
+note = lambda ax_, xy, dx, dy, t, **k: ax_.text(xy[0] + dx, xy[1] + dy, t, **{"fontsize": 8, "color": INK, "va": "center", "ha": "center", **k})
+note(ax, at["q"], -0.045, 0.028, "$q$"); note(ax, at["p"], -0.045, -0.028, "$p$"); note(ax, at["clock"], 0.022, -0.012, "clock", ha="left")
+note(ax, at["in"], 0.025, -0.005, "enlarges $V$", ha="left", color="#0f4fa8"); note(ax, at["out"], 0.030, 0.0, "no effect", ha="left", color="#a8420f")
+for k, t in (("conq", "light cone of $q$"), ("conp", "light cone of $p$")):
+    ax.annotate(t, at[k], (at[k][0] + 0.24, at[k][1] + (0.075 if k == "conq" else -0.085)), fontsize=8, va="center", ha="left", arrowprops=dict(arrowstyle="-", lw=0.4, color=GRAY, shrinkA=1, shrinkB=0))
+ax.annotate("", (1.10, 0.22), (1.10, 0.03), arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.6, color=INK)); ax.text(1.085, 0.05, "time", fontsize=8, ha="right", va="center")
+fig.subplots_adjust(0, 0, 1, 1)
+fig.savefig("fig_interval.pdf", bbox_inches="tight", pad_inches=0.0, dpi=600); plt.close(fig)
+
+# 3. the three contributions for a mass at rest, Newtonian field h_tt = h_xx = h_yy = h_zz = 2 G M / distance; units 16 pi G M L^3
 bs = np.linspace(0.16, 1.8, 400)
 rr, wr = (x + 1) / 2, w / 2
 
@@ -84,7 +86,7 @@ for a, t in ((0.58, "mass inside the interval"), (1.40, "mass outside")):
     ax.text(a, 2.18, t, ha="center", va="center", fontsize=7.5)
 save(fig, "cancellation")
 
-# 3. the two weights
+# 2. the two weights
 fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.76), sharey=True)
 r, t = np.meshgrid(np.linspace(0.004, 1, 700), np.linspace(-1, 1, 801))
 inside = r + abs(t) < 0.9995
@@ -186,7 +188,7 @@ fig.subplots_adjust(wspace=0.08)
 save(fig, "waves")
 
 
-# 6. expanding universes, from the beginning
+# 7. expanding universes, from the beginning
 uu, uw = np.polynomial.legendre.leggauss(400)
 
 
@@ -224,31 +226,34 @@ axs[0].set_title(r"(a) constant $\Pi/\rho$", fontsize=8, pad=3.5); axs[1].set_ti
 fig.subplots_adjust(wspace=0.08)
 save(fig, "universe")
 
-# 7. the radar, and two flat balls joined along a shell
-fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.60), gridspec_kw=dict(width_ratios=[0.74, 1]))
+# 6. the radar, and the closed universe of two flat balls (rendered by render_spacetime.py)
+fig, axs = plt.subplots(1, 3, figsize=(7.0, 2.75), gridspec_kw=dict(width_ratios=[0.95, 1, 1]))
 ax = axs[0]
 ax.fill([0, 0.62, 0], [-0.44, 0.18, 0.80], color="#dfe9f5", lw=0)
 ax.plot([0, 1, 0], [-1, 0, 1], color=GRAY, lw=0.6, ls=(0, (4, 2)))
 ax.plot([0, 0], [-1.15, 1.15], color=INK, lw=1.4)
 for (x0, y0), (x1, y1) in (((0, -0.44), (0.62, 0.18)), ((0.62, 0.18), (0, 0.80))):
     ax.annotate("", (x1, y1), (x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.32", lw=1.2, color=ORANGE, shrinkA=0, shrinkB=1.5))
-ax.plot([0, 0], [-1, 1], "o", color=INK, ms=3.0); ax.plot([0, 0], [-0.44, 0.80], "o", color=ORANGE, ms=2.8, zorder=4); ax.plot([0.62], [0.18], "o", color=BLUE, ms=3.4, zorder=5)
-for a, b, s_, k in ((-0.08, -1, "$p$", "right"), (-0.08, 1, "$q$", "right"), (-0.08, -0.44, "$t_-$", "right"), (-0.08, 0.80, "$t_+$", "right"), (0.42, 0.18, "$O$", "center"), (-0.08, 0.16, "clock", "right")):
-    ax.text(a, b, s_, ha=k, va="center", fontsize=8)
-ax.set_xlim(-0.52, 1.08); ax.set_ylim(-1.2, 1.2); ax.set_aspect("equal"); ax.axis("off"); ax.set_title("(a)", fontsize=8, pad=2)
-ax = axs[1]
-ax.plot([-1, 1], [0.42, 0.42], color=INK, lw=1.2); ax.plot([-1, 1], [-0.42, -0.42], color=INK, lw=1.2)
-th = np.linspace(-math.pi / 2, math.pi / 2, 60)
-for sg in (1, -1):
-    ax.plot(sg * (1 + 0.13 * np.cos(th)), 0.42 * np.sin(th), color=ORANGE, lw=2.6)
-ax.plot([0], [0.42], "o", color=INK, ms=3.6); ax.plot([0], [-0.42], "o", color=INK, mfc="white", ms=3.6)
-arr = dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.9, color=BLUE, shrinkA=0, shrinkB=0)
-ax.annotate("", (0.86, 0.22), (0.10, 0.22), arrowprops=arr); ax.annotate("", (0.10, -0.22), (0.86, -0.22), arrowprops=arr)
-for a, b, s_, k in ((0, 0.60, "clock", "center"), (-0.50, 0.22, "ball 1", "center"), (-0.50, -0.22, "ball 2", "center"), (0.48, 0.07, "$r$ grows", "center"), (0.48, -0.08, "$r$ shrinks", "center"), (1.16, -0.60, "shell", "right"), (-0.12, -0.61, "opposite centre", "center")):
-    ax.text(a, b, s_, ha=k, va="center", fontsize=7.5)
-ax.set_xlim(-1.2, 1.2); ax.set_ylim(-0.95, 0.95); ax.set_aspect("equal"); ax.axis("off"); ax.set_title("(b)", fontsize=8, pad=2)
-fig.subplots_adjust(wspace=0.04)
-save(fig, "radar")
+ax.plot([0, 0], [-1, 1], "o", color=INK, ms=3.4); ax.plot([0, 0], [-0.44, 0.80], "o", color=ORANGE, ms=3.2, zorder=4); ax.plot([0.62], [0.18], "o", color=BLUE, ms=3.8, zorder=5)
+for a, b, s_, k in ((-0.07, -1, "$p$", "right"), (-0.07, 1, "$q$", "right"), (-0.07, -0.44, "$t_-$", "right"), (-0.07, 0.80, "$t_+$", "right"), (0.46, 0.18, "$O$", "center"), (-0.07, 0.16, "clock", "right")):
+    ax.text(a, b, s_, ha=k, va="center", fontsize=9)
+ax.text(0.235, -0.06, "light", rotation=45, fontsize=8, color=ORANGE, ha="center", va="center"); ax.text(0.235, 0.42, "light", rotation=-45, fontsize=8, color=ORANGE, ha="center", va="center")
+ax.set_xlim(-0.55, 1.08); ax.set_ylim(-1.30, 1.22); ax.set_aspect("equal"); ax.axis("off"); ax.text(-0.5, 1.17, "(a)", fontsize=9, va="center")
+for ax, name, tag, t in ((axs[1], "ball1", "(b)", "ball 1"), (axs[2], "ball2", "(c)", "ball 2")):
+    at = rendered(ax, name)
+    ax.text(0.03, 0.975, tag, fontsize=9, va="center"); note(ax, at["bottom"], 0, -0.045, t, fontsize=9)
+    if name == "ball1":
+        for k, d in (("q", (-0.21, 0.055)), ("p", (0.21, -0.045))):
+            ax.annotate(f"${k}$", at[k], (at[k][0] + d[0], at[k][1] + d[1]), fontsize=9, ha="center", va="center", arrowprops=dict(arrowstyle="-", lw=0.4, color=GRAY, shrinkA=1, shrinkB=2))
+        note(ax, ((at["p"][0] + at["q"][0]) / 2, 0.44), 0.018, 0, "clock", ha="left", fontsize=8); note(ax, (at["p"][0], 0.60), 0.085, 0, "interval", fontsize=8, color="#0c2f63")
+        ax.annotate("", (0.045, 0.24), (0.045, 0.06), arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.3", lw=0.6, color=INK)); ax.text(0.06, 0.07, "time", fontsize=8, ha="left", va="center")
+        ax.annotate("shell", at["shell"], (at["shell"][0] + 0.10, at["shell"][1] + 0.12), fontsize=8, color="#8f3a0c", ha="left", va="center", arrowprops=dict(arrowstyle="-", lw=0.4, color="#8f3a0c", shrinkA=1, shrinkB=0))
+    else:
+        c = at["top"][0]
+        ax.annotate("opposite centre", (c, 0.84), (c + 0.10, 0.985), fontsize=8, ha="left", va="center", arrowprops=dict(arrowstyle="-", lw=0.4, color=INK, shrinkA=1, shrinkB=0))
+        note(ax, at["r0"], 0.088, 0.0, "interval", fontsize=7.5, color="#0c2f63")
+fig.subplots_adjust(0, 0, 1, 1, wspace=0.02)
+fig.savefig("fig_radar.pdf", bbox_inches="tight", pad_inches=0.0, dpi=500); plt.close(fig)
 
 
 # 8. strong fields
@@ -293,13 +298,14 @@ def closed_dust(T):  # a = cos^2(eta/2), interval symmetric about the largest ex
     return 2 * np.sum(w * lo / 2 * np.cos(s_ / 2) ** 8 * ball(lo - s_)) / (math.pi * T**4 / 24)
 
 
+assert abs(closed_dust(math.pi - 1e-13) - (13312 + 1575 * math.pi**2) / (120 * math.pi**4)) < 1e-4  # 2.4687, the end of the curve
 assert abs(balls(2.6) - 0.9967) < 2e-4 and abs(balls(2.8) - 0.985) < 5e-4 and abs(balls(2.0) - 1) < 1e-9 and abs(balls(math.pi, 1500) - 256 / 3 / math.pi**4) < 2e-3
 fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.56))
 ts = np.linspace(0.05, 12, 200)
 for M, c, ls in ((0.2, "#0f2f57", "-"), (0.1, "#2f7fd0", (0, (5, 1.6))), (0.05, ORANGE, (0, (1.2, 1.3)))):
     axs[0].plot(ts, star(M, ts), color=c, ls=ls, label="$%g$" % M)
 axs[0].legend(loc="upper left", title="$GM/r_*$", title_fontsize=7, borderaxespad=0.3, handletextpad=0.5)
-axs[0].set_xlim(0, 12); axs[0].set_xticks([0, 4, 8, 12], ["$0$", "$4$", "$8$", "$12$"]); axs[0].set_xlabel(r"$\tau/r_*$"); axs[0].set_ylabel("$V/V_0$"); axs[0].set_ylim(0.8, 4.2); axs[0].set_yticks([1, 2, 3, 4], ["$1$", "$2$", "$3$", "$4$"])
+axs[0].set_xlim(0, 12); axs[0].set_xticks([0, 4, 8, 12], ["$0$", "$4$", "$8$", "$12$"]); axs[0].set_xlabel(r"$\tau/r_*$"); axs[0].set_ylabel("$V/V_0$"); axs[0].set_ylim(0.85, 2.95); axs[0].set_yticks([1, 1.5, 2, 2.5], ["$1$", "$1.5$", "$2$", "$2.5$"])
 tb = np.linspace(1.5, math.pi, 110)
 axs[1].plot(tb, [closed_dust(min(q_, 3.14)) for q_ in tb], color=BLUE); axs[1].plot(tb, [balls(q_) for q_ in tb], color=ORANGE)
 axs[1].text(1.98, 1.105, "homogeneous", fontsize=7.5, ha="left"); axs[1].text(2.02, 0.955, "thin shell", fontsize=7.5, ha="center")
@@ -309,4 +315,4 @@ for a_, tag in zip(axs, ("(a) centre of a star", "(b) closed universes")):
     a_.axhline(1, color=GRAY, lw=0.4, zorder=0); a_.set_title(tag, fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.10)
 save(fig, "strong")
-print("balls:", [(q_, round(balls(q_), 4)) for q_ in (2.6, 2.8, 2.95, 3.08, math.pi)], "homogeneous:", round(closed_dust(2.6), 4), "star 0.2 at tau = 12 R:", round(star(0.2, [12])[0], 3))
+print("balls:", [(q_, round(balls(q_), 4)) for q_ in (2.6, 2.8, 2.95, 3.08, math.pi)], "homogeneous closed universe at tau = 2.6 and at its largest value pi:", round(closed_dust(2.6), 4), round(closed_dust(math.pi - 1e-13), 4), "star 0.2 at tau = 12 R:", round(star(0.2, [12])[0], 3))

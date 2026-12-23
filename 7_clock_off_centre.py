@@ -1,7 +1,7 @@
 """A clock that falls freely along a radius of a star, inside or outside but not at the centre: no symmetry about the clock, no theorem (Sec. IX).
 
 Static star of constant density, radius 1, mass M, G = 1. V = int N h d^3x [T - d_p - d_q]_+ with d_p, d_q the optical distances from the two events, from the exact light rays.
-Run time about 30 s with four processes.
+Two resolutions, extrapolated; the printed correction shows the accuracy (mostly 1e-4, at worst 2e-3). Run time about 40 s with four processes.
 """
 import math
 import warnings
@@ -38,10 +38,10 @@ def rays(M,z0,T,na=161,nt=240):
     for _ in range(nt):
         a=f(y);b=f(y+dt/2*a);c=f(y+dt/2*b);d=f(y+dt*c); y=y+dt/6*(a+2*b+2*c+d); out.append(y[:2].copy())
     out=np.array(out); return al,np.linspace(0,T,nt+1),out[:,0],out[:,1]
-def volume(M,zp,zq,T,nq=150):
+def volume(M,zp,zq,T,nq=150,na=161,nt=240):
     N,h,_=metric(M); D=[]
     for z0 in (zp,zq):
-        al,t,X,Z=rays(M,z0,T); 
+        al,t,X,Z=rays(M,z0,T,na,nt); 
         if np.any(np.diff(np.unwrap(np.arctan2(X[1:],Z[1:]-z0),axis=1),axis=1)<=0): return None   # rays cross: caustic inside
         dev=(t[:,None]-np.hypot(X,Z-z0))
         pts=np.c_[np.r_[X.ravel(),-X.ravel()],np.r_[Z.ravel(),Z.ravel()]]; val=np.r_[dev.ravel(),dev.ravel()]
@@ -63,8 +63,9 @@ def fall(M,zmax,z1,z2):  # released at rest at zmax; coordinate and proper time 
 def one(a):
     M, zmax, z1, z2 = a
     tau, T = fall(M, zmax, z1, z2)
-    V = volume(M, z1, z2, T)
-    return a, tau, V / (math.pi * tau**4 / 24) if V else None
+    fine, coarse = volume(M, z1, z2, T), volume(M, z1, z2, T, 150, 81, 120)
+    V0 = math.pi * tau**4 / 24
+    return a, tau, (4 * fine - coarse) / 3 / V0, (fine - coarse) / 3 / V0  # the interpolation has an error of second order
 
 
 if __name__ == "__main__":
@@ -74,7 +75,8 @@ if __name__ == "__main__":
     cases = [(M,) + c for M in (0.1, 0.25, 0.35) for c in ((0.6, 0.6, 0.3), (0.6, 0.3, -0.3), (0.9, 0.9, 0.5), (0.9, 0.6, 0.0), (1.3, 1.0, 0.6), (1.6, 1.5, 1.1))]
     with Pool(4) as pool:
         res = pool.map(one, cases, chunksize=1)
-    for (M, zm, z1, z2), tau, v in res:
-        print("M/R = %.2f, released at %.1f R, falling from %4.1f to %4.1f: tau = %.3f R, V/V0 = %.4f" % (M, zm, z1, z2, tau, v))
-    assert min(v for *_, v in res) > 1.0005
-    print("%d cases, V/V0 from %.4f to %.4f" % (len(res), min(v for *_, v in res), max(v for *_, v in res)))
+    for (M, zm, z1, z2), tau, v, c in res:
+        print("M/R = %.2f, released at %.1f R, falling from %4.1f to %4.1f: tau = %.3f R, V/V0 = %.4f (correction from the coarse grid %+.4f)" % (M, zm, z1, z2, tau, v, c))
+    v = [q[2] for q in res]
+    print("%d cases, tau from %.2f to %.2f R, V/V0 from %.4f to %.4f" % (len(res), min(q[1] for q in res), max(q[1] for q in res), min(v), max(v)))
+    assert abs(min(v) - 1.0008) < 1e-4 and abs(max(v) - 1.175) < 2e-3
