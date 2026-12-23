@@ -143,7 +143,6 @@ axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_
 axs[1].yaxis.set_label_position("right"); axs[1].set_ylabel(r"$\delta V$", labelpad=3)
 for a_, tag, title in ((axs[0], "a", "particle"), (axs[1], "b", "tension")):
     a_.axvline(1, ymin=0 if tag == "a" else 0.33, color=GRAY, lw=0.5, ls=":", zorder=0); a_.set_xlim(0, 1.4); a_.set_xticks([0, 0.5, 1], ["$0$", "$0.5$", "$1$"]); a_.set_xlabel("$b/L$")
-    a_.text(1.2, 0.5, "zero", transform=a_.get_xaxis_transform(), rotation=90, ha="center", va="center", fontsize=7.5, color=INK) if tag == "a" else None
     a_.set_title(f"({tag}) {title}", fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.10)
 save(fig, "sources")
@@ -305,7 +304,7 @@ tb = np.linspace(1.5, math.pi, 110)
 axs[1].plot(tb, [closed_dust(min(q_, 3.14)) for q_ in tb], color=BLUE); axs[1].plot(tb, [balls(q_) for q_ in tb], color=ORANGE)
 axs[1].text(1.98, 1.105, "homogeneous", fontsize=7.5, ha="left"); axs[1].text(2.02, 0.955, "thin shell", fontsize=7.5, ha="center")
 axs[1].set_xlim(1.5, 3.14); axs[1].set_xticks([2, 2.5, 3], ["$2$", "$2.5$", "$3$"]); axs[1].set_ylim(0.86, 1.32); axs[1].set_yticks([0.9, 1, 1.1, 1.2, 1.3], ["$0.9$", "$1$", "$1.1$", "$1.2$", "$1.3$"]); axs[1].set_xlabel(r"$\tau/R_{\mathrm{m}}$")
-axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True)
+axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True); axs[1].yaxis.set_label_position("right"); axs[1].set_ylabel("$V/V_0$")
 for a_, tag in zip(axs, ("(a) centre of a star", "(b) closed universes")):
     a_.axhline(1, color=GRAY, lw=0.4, zorder=0); a_.set_title(tag, fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.10)
