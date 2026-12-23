@@ -251,7 +251,7 @@ for ax, name, tag, t in ((axs[1], "ball1", "(b)", "ball 1"), (axs[2], "ball2", "
     else:
         c = at["top"][0]
         ax.annotate("opposite centre", (c, 0.84), (c + 0.10, 0.985), fontsize=8, ha="left", va="center", arrowprops=dict(arrowstyle="-", lw=0.4, color=INK, shrinkA=1, shrinkB=0))
-        note(ax, at["r0"], 0.088, 0.0, "interval", fontsize=7.5, color="#0c2f63")
+        ax.annotate("interval", (at["r0"][0] + 0.13, at["r0"][1] - 0.02), (0.77, 0.10), fontsize=8, color="#0c2f63", ha="left", va="center", arrowprops=dict(arrowstyle="-", lw=0.4, color="#0c2f63", shrinkA=1, shrinkB=0))
 fig.subplots_adjust(0, 0, 1, 1, wspace=0.02)
 fig.savefig("fig_radar.pdf", bbox_inches="tight", pad_inches=0.0, dpi=500); plt.close(fig)
 
