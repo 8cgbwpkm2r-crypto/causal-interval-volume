@@ -1,4 +1,4 @@
-"""Plane waves of any profile (Theorem 3, Eqs. 16 to 20 of the paper), and the examples of Sec. V.
+"""Plane waves of any profile (Theorem 4, Eqs. 18 to 21 of the paper), and the examples of Sec. V.
 
 A. Exact volume in ds^2 = 2 du dv + x.H(u).x du^2 + dx^2: V/V0 = int det(M)^(-1/2) du / same with H = 0,  M = S'S^-1 + Sb'Sb^-1.
    y.M(u).y is the least value of int (x'^2 + x.H.x) over paths 0 -> y -> 0. Straight paths give tr M <= tr M0 + int w^2 tr H <= tr M0 when
@@ -7,7 +7,7 @@ A. Exact volume in ds^2 = 2 du dv + x.H(u).x du^2 + dx^2: V/V0 = int det(M)^(-1/
 B. Fast vacuum wave against null dust of its mean energy, error split in 1/N^2 and higher order.
 C. Three dimensions: the speed at which a particle starts to enlarge the volume.
 D. String: first order against the exact wedge. Mass far inside: 4 G M / b = 4 times the redshift.
-E. Energy that varies along the wave, Eq. (20); shear; flat space with one direction closed.
+E. Energy that varies along the wave, Eq. (21); shear; flat space with one direction closed.
 """
 import math
 

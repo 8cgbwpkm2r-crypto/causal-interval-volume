@@ -1,20 +1,17 @@
-"""Expanding universes and short waves, without approximation (Theorems 4 and 5, Secs. VII and VIII of the paper).
+"""Expanding universes and short waves, without approximation (Theorems 5 and 6 of the paper).
 
-Metric a(eta)^2 (-d eta^2 + dx^2) in d dimensions, clock at x = 0, tips at eta = -1 and 1: V/V0 = int a^d (1 - |x|)^(d-1) dx / ((2/d) (int a dx / 2)^d).
-THEOREM. If the pressure is not negative, V >= V0, for every size. b = a^((d-3)/2) is concave exactly when p >= 0.
-Proof tested here: with q = 2/(d-3), a = b^q, for every affine l >= 0: a^d >= l^(qd) + d l^(q(d-1)) (b^q - l^q) (convexity). Take the l with the largest
-G(l) = int w [d l^(q(d-1)) b^q - (d-1) l^(qd)], w = (1-|x|)^(d-1). Stationarity: int rho g = int rho g x = 0, rho = l^(q(d-1)-1) w, g = b^q - l^q.
-So int a^d w >= int l^(qd) w. b - l is concave, so g has the signs -, +, -, with zeros x1, x2; h = rho * (affine), h(x1) = h(x2) = 1, is log-concave, so
-int g = int g (1 - h) <= 0: int a <= int l^q. For affine l the inequality is explicit.
-A. p and b.  B. Random concave b, d = 4 to 8.  C. The steps of the proof.  D. Affine case.  E. Numbers: dust, radiation, our universe.
-F. Outside matter and the area of the edge.  G. Fast waves of any polarization.  H. Curved sections.  I. Counting.  J. A short proof for p >= rho/3.
+Metric a(eta)^2 [-d eta^2 + d X^2 + Sigma(X)^2 d Omega^2], Sigma = X, sin X, sinh X, clock at X = 0.
+A. Density and pressure: the pressure is not negative exactly when psi'' <= -k psi/4, psi = sqrt(a) (flat space in d dimensions: psi = a^((d-3)/2) concave).
+B. The inequalities of the proof of Theorem 6, for flat space in 4 to 10 dimensions, closed and open space.
+C. r N >= x for single events in random universes with density and pressure >= 0, and the volume in flat universes of 4 to 8 dimensions.
+D. Numbers: dust, radiation, pressure w rho, our universe.  E. A mass outside and the area of the edge.
+F. Fast waves of any polarization against light (Theorem 5).  G. Counting.
 """
 import math
 
 import numpy as np
 import sympy as sp
 from scipy.integrate import quad, solve_ivp
-from scipy.optimize import minimize
 
 rng = np.random.default_rng(3)
 print("A. pressure and concavity")
@@ -32,6 +29,51 @@ for d in (4, 5, 6):
     b = a ** sp.Rational(d - 3, 2)
     assert sp.simplify(p + sp.Rational(2 * (d - 2), d - 3) * sp.diff(b, e, 2) / b / a**2) == 0 and sp.simplify(rho - sp.Rational((d - 1) * (d - 2), 2) * sp.diff(a, e) ** 2 / a**4) == 0
 print("   8 pi G p = -(2 (d-2)/(d-3)) b''/(b a^2), b = a^((d-3)/2); 8 pi G rho = ((d-1)(d-2)/2) a'^2/a^4 >= 0")
+
+k = sp.Symbol("k")
+psi = sp.Function("psi", positive=True)(e)
+a = psi**2
+rho, p = 3 * (sp.diff(a, e) ** 2 / a**2 + k) / a**2, -(2 * sp.diff(a, e, 2) / a**3 - sp.diff(a, e) ** 2 / a**4 + k / a**2)  # Friedmann equations, times 1/(8 pi G)
+assert sp.simplify(rho - 3 / a**2 * (4 * sp.diff(psi, e) ** 2 / psi**2 + k)) == 0 and sp.simplify(p + (4 * sp.diff(psi, e, 2) / psi + k) / a**2) == 0
+print("   d = 4 with curvature k: 8 pi G rho = (3/a^2)(4 psi'^2/psi^2 + k), 8 pi G p = -(1/a^2)(4 psi''/psi + k)")
+
+print("B. the inequalities of the proof")
+for n in range(2, 9):  # flat, d = n + 2, a = psi^q, q = 2/(n-1): (1 - b^2)^(-q) >= (mean of (1 + b s)^q)^n
+    q = 2 / (n - 1)
+    b = np.linspace(1e-3, 0.9999, 4001)
+    assert np.all((1 - b * b) ** (-q) >= (((1 + b) ** (q + 1) - (1 - b) ** (q + 1)) / (2 * (q + 1) * b)) ** n * (1 - 1e-12))
+X = np.linspace(1e-3, math.pi, 1200)[:, None]
+s = np.linspace(0, 1, 1200)[None, :]
+F = lambda t, C, S: ((1 + C) - t * abs(C - 1)) * ((X + S) + t * abs(S - X))
+assert np.all(F(s / np.tan(X / 2) ** 2, np.cos(X), np.sin(X)) <= 4 * np.sin(X) + 1e-12)  # closed: the first bracket is positive
+X = np.linspace(1e-3, 12, 1200)[:, None]
+assert np.all(F(1 + s * (1 / np.tanh(X / 2) ** 2 - 1), np.cosh(X), np.sinh(X)) <= 4 * np.sinh(X) * (1 + 1e-12))  # open, density >= 0
+print("   correct on a grid: flat (d = 4 to 10), closed, open")
+
+print("C. random universes with density and pressure not negative")
+eta = np.linspace(-1, 1, 1601)
+for k, name in ((0, "flat"), (1, "closed"), (-1, "open")):
+    low = 9
+    for _ in range(3000):  # psi: the smallest of a few solutions of psi'' = -k psi/4
+        R0 = rng.uniform(0.05, math.pi - 0.02) if k == 1 else 1.0 if k == 0 else rng.exponential(1.2) + 0.05
+        z, m = eta * R0, rng.integers(1, 5)
+        A = np.exp(rng.normal(size=m) * 0.7)[:, None]
+        if k == 1:
+            f_ = A * np.sin((z + rng.uniform(R0, 2 * math.pi - R0, m)[:, None]) / 2)
+        elif k == 0:
+            f_ = A * (1 + rng.uniform(-1, 1, m)[:, None] * z)
+        else:
+            f_ = A * (np.exp(z / 2) - (rng.uniform(0, 1, m) * rng.integers(0, 2, m))[:, None] * np.exp(-z / 2 - R0))
+        a_ = np.maximum(f_.min(0), 0) ** 2
+        tau = np.r_[0, np.cumsum((a_[1:] + a_[:-1]) / 2 * (z[1] - z[0]))]
+        i = rng.integers(0, 1400, 40)
+        j = np.minimum(i + 2 * rng.integers(40, 800, 40), 1600 - (i % 2))
+        half = (z[j] - z[i]) / 2
+        S = half if k == 0 else np.sin(half) if k == 1 else np.sinh(half)
+        ok = (a_[i] > 1e-6) & (a_[j] > 1e-6)
+        low = min(low, np.min((a_[(i + j) // 2] ** 2 * S / np.sqrt(a_[i] * a_[j]) / ((tau[j] - tau[i]) / 2))[ok], initial=9))
+    print(f"   {name}: 3000 universes, 40 events each: least r N/x = {low:.6f}")
+    assert low > 1 - 2e-5
 
 N = 4000
 gx, gw = np.polynomial.legendre.leggauss(6)
@@ -54,7 +96,6 @@ def concave():
     return b - lo + rng.choice([0, 1e-6, 0.3, 3]) * np.ptp(b) + 1e-12
 
 
-print("B. random concave b (minima of lines, parabolas, zeros at the ends)")
 for d in range(4, 9):
     r = [ratio(concave(), d) for _ in range(4000)]
     print(f"   d = {d}: 4000 universes with p >= 0: V/V0 from {min(r):.6f} to {max(r):.2f}")
@@ -63,32 +104,7 @@ bad = [ratio(1 / (c_ - x), 4) for c_ in (1.1, 1.5, 4)]  # b convex: negative pre
 print("   convex b (negative pressure) can give less:", np.round(bad, 4), "; de Sitter:", round(ratio((1 / (1.5 - x)) ** 0.5, 4), 4))
 assert ratio((1 / (1.5 - x)) ** 0.5, 4) < 1
 
-print("C. the steps of the proof")
-worst = 9
-for trial in range(60):
-    d = 4 + trial % 4
-    q = 2 / (d - 3)
-    b = concave()
-    b = b / b.max()
-    w = (1 - abs(x)) ** (d - 1)
-    G = lambda z: -np.sum(W * w * (d * L_(z) ** (q * (d - 1)) * b**q - (d - 1) * L_(z) ** (q * d)))
-    L_ = lambda z: np.exp(z[0]) * (1 + math.tanh(z[1]) * x)
-    o = min((minimize(G, z0, method="Nelder-Mead", options=dict(xatol=1e-10, fatol=1e-15, maxiter=4000)) for z0 in ([-0.3, 0.0], [-0.5, 1.0], [-0.5, -1.0])), key=lambda s_: s_.fun)
-    l = L_(o.x)
-    left, mid = np.sum(W * w * b ** (q * d)), np.sum(W * w * l ** (q * d))
-    tb, tl = np.sum(W * b**q), np.sum(W * l**q)
-    worst = min(worst, left - mid, tl - tb, mid - 2 / d * (tl / 2) ** d)
-print(f"   60 universes: int a^d w >= int l^(qd) w, int a <= int l^q, affine inequality: smallest margin {worst:+.1e}")
-assert worst > -1e-7
-
-print("D. the affine case")
-c = sp.Symbol("c", positive=True)
-poly = sum(sp.binomial(8, 2 * k) * c ** (2 * k) * sp.Rational(12, (2 * k + 1) * (2 * k + 2) * (2 * k + 3) * (2 * k + 4)) for k in range(5)) - (1 + c**2 / 3) ** 4 / 2
-print("   d = 4: difference =", sp.factor(sp.expand(poly)))
-assert all(poly.subs(c, sp.Rational(k, 50)) > 0 for k in range(1, 51)) and sp.Poly(sp.expand(poly / c**2), c).all_coeffs()[-1] == sp.Rational(4, 15)
-print("   d >= 5: int l^q <= 2 for q <= 1 and int l^(qd) w >= int w, by concavity and convexity")
-
-print("E. numbers, from the beginning to the time t")
+print("D. numbers, from the beginning to the time t")
 print(f"   dust {ratio(1 + x, 4):.6f}, radiation {ratio((1 + x) ** 0.5, 4):.6f}")
 for w_ in (-0.3, -0.2, -1 / 6, -0.1, 0, 1 / 3, 1):
     print(f"   p = {w_:+.3f} rho: V/V0 = {ratio(np.maximum(1 + x, 1e-300) ** (1 / (1 + 3 * w_)), 4):.4f}")
@@ -112,9 +128,9 @@ for _ in range(40):
 age = lambda am: quad(lambda s: s / E_(s), 0, am, limit=200)[0]
 print(f"   it falls to 1 at a = {lo:.3f}, at {age(lo) / age(1):.3f} times the present age")
 assert 1.05 < ours(1.0) < 1.15
-print("F. a mass outside and the area of the edge at fixed proper time, units G M L^2 / b: volume element, light cones, clock:", 8, -16, 8, "sum", 8 - 16 + 8)
+print("E. a mass outside and the area of the edge at fixed proper time, units G M L^2 / b: volume element, light cones, clock:", 8, -16, 8, "sum", 8 - 16 + 8)
 
-print("G. fast waves with rotating polarization, against light with R_uu = <gamma'^2>/2")
+print("F. fast waves with rotating polarization, against light with R_uu = <gamma'^2>/2")
 for n in (8, 16, 32):
     k, A = 2 * math.pi * n, 0.8 / n
     H = lambda u: -0.5 * A * k * k * u * (1 - u) * 4 * np.array([[math.cos(k * u), math.sin(k * u)], [math.sin(k * u), -math.cos(k * u)]]) \
@@ -138,34 +154,5 @@ for n in (8, 16, 32):
     print(f"   {n} turns: wave {v1:.5f}, light {v2:.5f}, difference of the increases {(v1 - v2) / (v2 - 1):+.4f}")
 assert abs((v1 - v2) / (v2 - 1)) < 0.02
 
-print("H. curved spatial sections (numbers, no proof)")
-u4, w4 = np.polynomial.legendre.leggauss(200)
-
-
-def curved(b_, R0, k):  # b on (-R0, R0), kappa = (3/(4 pi)) times the volume of a ball of radius R0 - |eta|
-    e_, w_ = np.r_[(u4 - 1) / 2 * R0, (u4 + 1) / 2 * R0], np.r_[w4, w4] / 2 * R0
-    R = R0 - abs(e_)
-    kap = 0.75 * (2 * R - np.sin(2 * R)) if k > 0 else 0.75 * (np.sinh(2 * R) - 2 * R)
-    return np.sum(w_ * kap * b_(e_) ** 8) / (np.sum(w_ * b_(e_) ** 2) ** 4 / 32)
-
-
-low = min(curved(lambda z: np.sin((z + c_) / 2), R0, 1) for R0 in np.linspace(0.05, math.pi - 1e-3, 120) for c_ in np.linspace(R0, math.pi, 40))
-print(f"   closed universes of dust, grid over both variables: least V/V0 = {low:.6f}")
-assert low > 1
-worst = 9
-for _ in range(20000):
-    R0 = rng.exponential(1.2) + 0.05
-    al, be = np.exp(rng.normal(size=4) * 0.7), rng.uniform(0, 1, 4) * rng.choice([0, 1, 1], 4)
-    worst = min(worst, curved(lambda z: np.min(al[:, None] * (np.exp(z / 2) - be[:, None] * np.exp(-z / 2 - R0)), axis=0), R0, -1))
-print(f"   open expanding universes, density and pressure not negative, 20000 at random: least V/V0 = {worst:.9f}")
-assert worst > 1 - 1e-9
 G_, c_l, l0 = 6.674e-11, 2.998e8, 1.616e-35
-print(f"I. counting: the mass at 1 m with 4 G M / b equal to the change 4 l0 / tau from an error l0 of a proper time of 1 s: {l0 / c_l * c_l**2 / G_:.1e} kg")
-print("J. the short proof for p >= rho / 3 (a itself concave): 2 int kappa a >= (1/2) int a, and a^4 by convexity")
-least = [9.0, 9.0]
-for _ in range(4000):
-    for m_ in (1, 2):
-        a_ = concave() ** m_
-        least[m_ - 1] = min(least[m_ - 1], (2 * np.sum(W * (1 - abs(x)) ** 3 * a_) - np.sum(W * a_) / 2) / np.sum(W * a_))
-print(f"   a concave: least difference {least[0]:+.1e}; only sqrt(a) concave: {least[1]:+.3f}, so the last step fails and the full proof is needed")
-assert least[0] > -1e-9 and least[1] < -0.01
+print(f"G. counting: the mass at 1 m with 4 G M / b equal to the change 4 l0 / tau from an error l0 of a proper time of 1 s: {l0 / c_l * c_l**2 / G_:.1e} kg")
