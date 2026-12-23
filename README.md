@@ -15,7 +15,7 @@ python3 1_first_order.py
 | `4_expanding_universes_and_short_waves.py` | Theorem 6: the pressure and the function ψ, the inequalities of the proof, r N ≥ x in random flat, closed and open universes, the numbers of Sec. VIII. Theorem 5: waves with rotating polarization. | 10 s |
 | `5_strong_fields.py` | Theorem 7 on random static bodies. Theorem 8: the algebra of Appendix D, and the sum over the shells against light rays in inhomogeneous dust. The two flat balls with less volume. The question on matter with pressure: 240 pairs of random sources (numbers only, no proof). | 50 s |
 | `6_weak_waves_of_any_shape.py` | Theorem 3: the solution (C3) in the field equations for every multipole, Eqs. (C2) and (C4) against the action, small intervals, and an exact plane wave. | 10 s |
-| `7_clock_off_centre.py` | Clocks that fall through a star or past it, away from its centre (numbers only, no proof). | 30 s |
+| `7_clock_off_centre.py` | Clocks that fall along a radius of a star, inside or outside but not at its centre (numbers only, no proof). | 30 s |
 | `make_figures.py` | Draws the eight figures (needs LaTeX), from the formulas of the paper; checks the closed forms on the way. | 30 s |
 
 Some letters differ from the paper: `M` in program 2 is the matrix W, and the letters of programs 4 to 6 are explained at their beginning.

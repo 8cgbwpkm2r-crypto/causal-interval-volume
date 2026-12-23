@@ -1,4 +1,4 @@
-"""A clock that falls freely through a star or past it, away from the centre: no symmetry about the clock, no theorem (Sec. IX).
+"""A clock that falls freely along a radius of a star, inside or outside but not at the centre: no symmetry about the clock, no theorem (Sec. IX).
 
 Static star of constant density, radius 1, mass M, G = 1. V = int N h d^3x [T - d_p - d_q]_+ with d_p, d_q the optical distances from the two events, from the exact light rays.
 Run time about 30 s with four processes.
