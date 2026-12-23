@@ -1,9 +1,9 @@
 """Weak gravitational waves of any shape (Theorem 3 and Appendix C). Units: half the interval = 1.
 
-Metric e^(2 w Y) (-dt^2 + dr^2) + r^2 e^(2 K Y) gamma (dth - k)(dth - k): the light cones of the clock are t -+ r = const. K is kappa of the paper, ell is lambda_0, lam is lambda_2.
+Metric e^(2 w Y) (-dt^2 + dr^2) + r^2 e^(2 K Y) gamma (dth - k)(dth - k): the light cones of the clock are t -+ r = const. K is kappa and w is zeta of the paper, ell is lambda_0, lam is lambda_2.
 A. The electric solution for every l, Eq. (C3), in all six linear field equations.
-B. The coefficients of the final forms, Eqs. (C2) and (C4).
-C. The quadratic form that follows from the action, before any integration by parts, against Eq. (C4), for eight waves with l = 2 to 8.
+B. The coefficients of the final forms, Eqs. (C2) and (C6).
+C. The quadratic form that follows from the action, before any integration by parts, against Eq. (C6), for eight waves with l = 2 to 8.
 D. Small intervals: the coefficients 17 and 3 of Eq. (14). An exact plane wave with profile h u against its multipoles: 1/315.
 E. The signs of the coefficients on a grid.
 """
@@ -54,24 +54,60 @@ rp, rm = (1 + r + t) / 2, (1 + r - t) / 2
 P = f(r) - f(rp) - f(rm)
 Q = 2 / r * (g(r) - g(rp) - g(rm))
 W = lambda F: d(F, r, 2) - d(F, t, 2)
-A3 = 2 * (P + Q)
-A2 = 1 / r - 4 * P - 4 * Q
-A1 = -2 / (3 * r) + 8 * r**2 / 3 + 4 * (f(rp) + f(rm)) - 4 * r * (fp(rp) + fp(rm))
-A0 = 4 * r * (-r + (1 + r) / 3 + (1 / rp**2 + 1 / rm**2) / 6)
+C = lambda n: 2 * n * (n * (n - 2) - 4) * (P + Q) + n**2 / r + n * (8 * r**2 / 3 - 2 / (3 * r) - 4 * r * (fp(rp) + fp(rm))) + sp.Rational(4, 3) * (1 / r + 2 * r**2) + 4 * r * ((1 - 2 * r) / 3 + (1 / rp**2 + 1 / rm**2) / 6)
 B = (1 / r + 2 * r**2) / 3 + 8 * P + 4 * Q + 4 * (f(rp) + f(rm))
 
 
 def coefficients():
     raw = [
-        (A2, 2 * r**2 * W(P) + r**2 * W(Q) + 2 * r * d(Q, r) - 4 * P - 4 * Q),
-        (A1, -2 * (2 * r**3 * d(W(Q), r) + 6 * r**2 * W(P) + r**2 * W(Q) - 8 * r * d(P, r) - 8 * r * d(Q, r) + 4 * P + 2 * Q)),
-        (A0, 4 * r * (r * W(P) + 2 * d(P, r))),
+        (W(P), d(f(r), r, 2)),
+        (W(r * Q), -2 * fp(r)),
         (B, r**4 * (-d(Q, t, 2) / r**2 + d(d(Q, r) / r**2, r))),
         (f(rp) + f(rm), -(r * d(Q, r) + 2 * P + Q)),
         (f(rp) - f(rm), r * d(Q, t)),
     ]
     assert all(sp.simplify(a - b) == 0 for a, b in raw)
-    print("B. coefficients: ell^2 (1/r - 4P - 4Q), ell (>= -2/(3r)), 1 (>= 0), and the odd one: correct")
+    print("B. the relations between P, Q and f, and the coefficient for the magnetic parity: correct")
+
+
+def steps():
+    """for every l, from the Euler-Lagrange expressions: the terms with derivatives, Eq. (C4), for arbitrary weights; then the whole integrand of Eq. (C6) with the multiplier M, for the weights of Eq. (10)"""
+    P0, Q0 = P, Q
+    p, q, K, fa, fb, c = (sp.Function(n)(t, r) for n in ("p", "q", "K", "fa", "fb", "c"))
+
+    def euler_lagrange(e):
+        e = sp.expand(e.doit())
+        jets = sorted((z for z in e.atoms(sp.Derivative) if z.expr == K), key=lambda z: -z.derivative_count)
+        names = {z: sp.Dummy() for z in [*jets, K]}
+        back = {v: z for z, v in names.items()}
+        for z in [*jets, K]:
+            e = e.xreplace({z: names[z]})
+        E = d(e, names[K]).xreplace(back)
+        for z in jets:
+            E += (-1) ** z.derivative_count * d(d(e, names[z]).xreplace(back), *z.variables)
+        return sp.expand(E.doit())
+
+    w, kt, kr = (sp.expand(lam * e) for e in fields(K))
+    k, F2 = lam * K, -2 * (d(kr, t) - d(kt, r)) ** 2
+    S = -(8 * w**2 + 8 * L * k * w + 4 * L * w**2) - sp.Rational(1, 2) * L * r**4 * F2 + 4 * box(r**2 * k**2)
+    Tp = (
+        -4 * L * r**2 * div(w * kt, w * kr) - 8 * r**2 * k * box(w) - 4 * L * r**2 * dot(d(w, t), d(w, r), kt, kr) - 8 * r * d(k**2, r) - 4 * r**2 * box(k**2)
+        + 4 * r**2 * dot(d(k, t), d(k, r), d(k, t), d(k, r)) - 4 * L * r**2 * dot(d(k, t), d(k, r), kt, kr) + 2 * L * r**2 * dot(kt, kr, kt, kr) - L * r**4 * F2
+    )
+    E = euler_lagrange(2 * r**2 * (w + k) ** 2 + (p * S + q * Tp) / 2)
+    assert max(z.derivative_count for z in E.atoms(sp.Derivative) if z.expr == K) == 2
+    a = 2 * L * r**2 * (4 * p + (L + 2) * q)
+    want = {(t, 2): a + 8 * r**3 * d(q, r), (r, 2): 8 * r**4 - 24 * r**3 * d(q, r) - 16 * r**2 * (p + q) - a, (t, r): 16 * r**3 * d(q, t)}
+    assert all(sp.expand(-E.coeff(d(K, *z)) / 2 - v) == 0 for z, v in want.items())
+    M = 2 * r**2 * (8 * r * d(q, r) + 4 * (L + 1) * p + (L**2 + 2 * L + 4) * q)
+    wave_eq = d(K, t, 2) - d(K, r, 2) - 2 * d(K, r) / r + L * K / r**2
+    squares = c * K**2 + 8 * r**2 * (fa * (d(K, t) + d(K, r)) ** 2 + fb * (d(K, t) - d(K, r)) ** 2 + p * (d(K, t) ** 2 + d(K, r) ** 2)) + 8 * r**2 * (2 * K + r * d(K, r)) ** 2
+    E = sp.expand(E + euler_lagrange(M * K * wave_eq) - euler_lagrange(squares))
+    for z in [y for y in E.atoms(sp.Derivative) if y.expr == K] + [sp.Integer(1)]:
+        co = E.coeff(z) if z != 1 else E.subs({y: 0 for y in E.atoms(sp.Derivative) if y.expr == K}).coeff(K)
+        co = sp.expand(co.subs({p: P0, q: Q0, fa: f(rp), fb: f(rm), c: C(L)}).doit())
+        assert co == 0 or all(sp.simplify(y) == 0 for y in sp.Poly(co, L).all_coeffs())
+    print("   the terms with derivatives after integration by parts, Eq. (C4), and the whole integrand of Eq. (C6), for every l: correct")
 
 
 G, wt = np.polynomial.legendre.leggauss(80)
@@ -97,7 +133,7 @@ def original(l, K):
 def even(l, K):
     ell = l * (l + 1)
     k, a, b = N(K), N(d(K, t)), N(d(K, r))
-    bulk = np.sum(J * (N(A3 * ell**3 + A2 * ell**2 + A1 * ell + A0) * k**2 + 4 * R**2 * (N(f(rp)) * (a + b) ** 2 + N(f(rm)) * (a - b) ** 2) + 8 * R**2 * (2 * k + R * b) ** 2))
+    bulk = np.sum(J * (N(C(ell)) * k**2 + 8 * R**2 * (N(f(rp)) * (a + b) ** 2 + N(f(rm)) * (a - b) ** 2 + N(P) * (a**2 + b**2)) + 8 * R**2 * (2 * k + R * b) ** 2))
     kk = sp.lambdify((r, t), K)
     cones = np.sum(wt / 2 * ell * (8 + 4 * ri**3) / 3 * (kk(ri, 1 - ri) ** 2 + kk(ri, ri - 1) ** 2))
     return (bulk + cones) / (ell - 2) ** 2
@@ -129,16 +165,17 @@ def plane(h):
 if __name__ == "__main__":
     first_order()
     coefficients()
+    steps()
     q = [original(l, wave(l, n)) / even(l, wave(l, n)) - 1 for l, n in ((2, 0), (2, 1), (2, 3), (3, 0), (3, 2), (4, 1), (5, 2), (8, 1))]
     print("C. original form / positive form - 1, eight waves with l = 2 to 8: at most %.0e" % max(map(abs, q)))
     assert max(map(abs, q)) < 1e-8
-    # the same step for functions that do not solve the wave equation: multipliers X and S of the paper
+    # the same step for functions that do not solve the wave equation: with the multiplier M of the paper
     for l, K in ((2, r**2 * (1 + t * r + 3 * r**3 - t**2)), (3, r**3 * (t**3 - 2 * r**2 + r * t)), (6, r**6 * (1 + 5 * r * t**2))):
         ell = l * (l + 1)
         wave_eq = N(d(K, t, 2) - d(K, r, 2) - 2 * d(K, r) / r + ell * K / r**2)
-        X, S = 8 * R**3 * N(Q), 2 * R**2 * (8 * R * N(d(Q, r)) + 4 * (ell + 1) * N(P) + (ell**2 + 2 * ell + 8) * N(Q))
+        M = 2 * R**2 * (8 * R * N(d(Q, r)) + 4 * (ell + 1) * N(P) + (ell**2 + 2 * ell + 4) * N(Q))
         start, end = original(l, K) * (ell - 2) ** 2, even(l, K) * (ell - 2) ** 2
-        added = np.sum(J * (X * N(d(K, r)) + S * N(K)) * wave_eq)
+        added = np.sum(J * M * N(K) * wave_eq)
         print("   l = %d, not a solution: before adding the multiple of the wave equation %+.1e, after %+.1e" % (l, start / end - 1, (start + added) / end - 1))
         assert abs((start + added) / end - 1) < 1e-10 and abs(start / end - 1) > 1e-4
     V0 = 2 * math.pi / 3
@@ -155,7 +192,7 @@ if __name__ == "__main__":
     assert abs(exact - multipoles) < 2e-8
     x, y = np.meshgrid(np.r_[np.geomspace(1e-4, 0.05, 150), np.linspace(0.05, 0.9999, 400)], np.linspace(0, 0.9999, 400))
     ok = x + y < 0.9999
-    c = [sp.lambdify((r, t), e)(x[ok], y[ok]) for e in (A0, A1, A2, A3, B, P + Q)]
-    low = min((sum(c[n] * (l * (l + 1)) ** n for n in range(4)) * x[ok]).min() for l in range(2, 30))
-    print("E. least value of r times the coefficient of K^2, l = 2 to 29: %.2f; least odd weight: %.3f" % (low, (c[5] + c[4] / 8).min()))
-    assert low > 0 and (c[4] > 0).all() and (c[5] >= 0).all()
+    c = [sp.lambdify((r, t), e)(x[ok], y[ok]) for e in (B, P + Q)]
+    low = min((sp.lambdify((r, t), C(l * (l + 1)))(x[ok], y[ok]) * x[ok]).min() for l in range(2, 30))
+    print("E. least value of r times the coefficient of K^2, l = 2 to 29: %.2f; least odd weight: %.3f" % (low, (c[1] + c[0] / 8).min()))
+    assert low > 0 and (c[0] > 0).all() and (c[1] >= 0).all()

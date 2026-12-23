@@ -215,12 +215,12 @@ fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.54), sharey=True)
 axs[0].axvspan(0, 1, color="#e9f0f8", lw=0, zorder=0)
 axs[0].plot(wv, rv, color=BLUE); axs[0].plot([0, 1 / 3], [17829 / 14080, 99 / 70], "o", color=BLUE, ms=3.4)
 axs[0].text(0.05, 1.215, "dust", fontsize=7.5, va="center"); axs[0].text(0.36, 1.452, "radiation", fontsize=7.5, va="center")
-axs[0].set_xlim(-1 / 3, 1); axs[0].set_xticks([-1 / 3, 0, 1 / 3, 1], [r"$-\frac{1}{3}$", "$0$", r"$\frac{1}{3}$", "$1$"]); axs[0].set_xlabel("$w$"); axs[0].set_ylabel("$V/V_0$")
+axs[0].set_xlim(-1 / 3, 1); axs[0].set_xticks([-1 / 3, 0, 1 / 3, 1], [r"$-\frac{1}{3}$", "$0$", r"$\frac{1}{3}$", "$1$"]); axs[0].set_xlabel(r"$\Pi/\rho$"); axs[0].set_ylabel("$V/V_0$")
 axs[1].plot(tv, uv, color=BLUE); axs[1].plot([1], [now], "o", color=ORANGE, ms=3.8, zorder=4); axs[1].text(0.62, now - 0.045, "today", fontsize=7.5, ha="right", va="center")
 axs[1].set_xscale("log"); axs[1].set_xlim(1e-8, 6); axs[1].set_xticks([1e-6, 1e-3, 1], ["$10^{-6}$", "$10^{-3}$", "$1$"]); axs[1].xaxis.set_minor_locator(matplotlib.ticker.NullLocator()); axs[1].set_xlabel("age / present age")
 for a_ in axs:
     a_.axhline(1, color=GRAY, lw=0.4, zorder=1); a_.set_ylim(0.68, 1.55); a_.set_yticks([0.8, 1, 1.2, 1.4], ["$0.8$", "$1$", "$1.2$", "$1.4$"])
-axs[0].set_title(r"(a) pressure $w\rho$", fontsize=8, pad=3.5); axs[1].set_title("(b) our universe", fontsize=8, pad=3.5)
+axs[0].set_title(r"(a) constant $\Pi/\rho$", fontsize=8, pad=3.5); axs[1].set_title("(b) our universe", fontsize=8, pad=3.5)
 fig.subplots_adjust(wspace=0.08)
 save(fig, "universe")
 
@@ -233,7 +233,7 @@ ax.plot([0, 0], [-1.15, 1.15], color=INK, lw=1.4)
 for (x0, y0), (x1, y1) in (((0, -0.44), (0.62, 0.18)), ((0.62, 0.18), (0, 0.80))):
     ax.annotate("", (x1, y1), (x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.32", lw=1.2, color=ORANGE, shrinkA=0, shrinkB=1.5))
 ax.plot([0, 0], [-1, 1], "o", color=INK, ms=3.0); ax.plot([0, 0], [-0.44, 0.80], "o", color=ORANGE, ms=2.8, zorder=4); ax.plot([0.62], [0.18], "o", color=BLUE, ms=3.4, zorder=5)
-for a, b, s_, k in ((-0.08, -1, "$p$", "right"), (-0.08, 1, "$q$", "right"), (-0.08, -0.44, "$u$", "right"), (-0.08, 0.80, "$v$", "right"), (0.42, 0.18, "$O$", "center"), (-0.08, 0.16, "clock", "right")):
+for a, b, s_, k in ((-0.08, -1, "$p$", "right"), (-0.08, 1, "$q$", "right"), (-0.08, -0.44, "$t_-$", "right"), (-0.08, 0.80, "$t_+$", "right"), (0.42, 0.18, "$O$", "center"), (-0.08, 0.16, "clock", "right")):
     ax.text(a, b, s_, ha=k, va="center", fontsize=8)
 ax.set_xlim(-0.52, 1.08); ax.set_ylim(-1.2, 1.2); ax.set_aspect("equal"); ax.axis("off"); ax.set_title("(a)", fontsize=8, pad=2)
 ax = axs[1]
@@ -298,12 +298,12 @@ fig, axs = plt.subplots(1, 2, figsize=(W, W * 0.56))
 ts = np.linspace(0.05, 12, 200)
 for M, c, ls in ((0.2, "#0f2f57", "-"), (0.1, "#2f7fd0", (0, (5, 1.6))), (0.05, ORANGE, (0, (1.2, 1.3)))):
     axs[0].plot(ts, star(M, ts), color=c, ls=ls, label="$%g$" % M)
-axs[0].legend(loc="upper left", title="$GM/R$", title_fontsize=7, borderaxespad=0.3, handletextpad=0.5)
-axs[0].set_xlim(0, 12); axs[0].set_xticks([0, 4, 8, 12], ["$0$", "$4$", "$8$", "$12$"]); axs[0].set_xlabel(r"$\tau/R$"); axs[0].set_ylabel("$V/V_0$"); axs[0].set_ylim(0.8, 4.2); axs[0].set_yticks([1, 2, 3, 4], ["$1$", "$2$", "$3$", "$4$"])
+axs[0].legend(loc="upper left", title="$GM/r_*$", title_fontsize=7, borderaxespad=0.3, handletextpad=0.5)
+axs[0].set_xlim(0, 12); axs[0].set_xticks([0, 4, 8, 12], ["$0$", "$4$", "$8$", "$12$"]); axs[0].set_xlabel(r"$\tau/r_*$"); axs[0].set_ylabel("$V/V_0$"); axs[0].set_ylim(0.8, 4.2); axs[0].set_yticks([1, 2, 3, 4], ["$1$", "$2$", "$3$", "$4$"])
 tb = np.linspace(1.5, math.pi, 110)
 axs[1].plot(tb, [closed_dust(min(q_, 3.14)) for q_ in tb], color=BLUE); axs[1].plot(tb, [balls(q_) for q_ in tb], color=ORANGE)
 axs[1].text(1.98, 1.105, "homogeneous", fontsize=7.5, ha="left"); axs[1].text(2.02, 0.955, "thin shell", fontsize=7.5, ha="center")
-axs[1].set_xlim(1.5, 3.14); axs[1].set_xticks([2, 2.5, 3], ["$2$", "$2.5$", "$3$"]); axs[1].set_ylim(0.86, 1.32); axs[1].set_yticks([0.9, 1, 1.1, 1.2, 1.3], ["$0.9$", "$1$", "$1.1$", "$1.2$", "$1.3$"]); axs[1].set_xlabel(r"$\tau/R_{\mathrm{m}}$")
+axs[1].set_xlim(1.5, 3.14); axs[1].set_xticks([2, 2.5, 3], ["$2$", "$2.5$", "$3$"]); axs[1].set_ylim(0.86, 1.32); axs[1].set_yticks([0.9, 1, 1.1, 1.2, 1.3], ["$0.9$", "$1$", "$1.1$", "$1.2$", "$1.3$"]); axs[1].set_xlabel(r"$\tau/r_{\max}$")
 axs[1].yaxis.tick_right(); axs[1].yaxis.set_ticks_position("both"); axs[1].tick_params(labelleft=False, labelright=True); axs[1].yaxis.set_label_position("right"); axs[1].set_ylabel("$V/V_0$")
 for a_, tag in zip(axs, ("(a) centre of a star", "(b) closed universes")):
     a_.axhline(1, color=GRAY, lw=0.4, zorder=0); a_.set_title(tag, fontsize=8, pad=3.5)

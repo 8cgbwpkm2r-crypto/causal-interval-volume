@@ -5,7 +5,8 @@ A. Static bodies: d(rN)/dx >= 1, and random bodies integrated directly.
 B. Dust: the algebra of Step 4 of the proof, a search for a shell with a negative contribution, and the whole formula K = (1/2) int K_s dn (K_s: contribution of a shell) on inhomogeneous clouds,
    the left side from the light rays, the right side from the motion of the shells.
 C. Two flat balls joined along a thin shell: less volume.
-D. Matter with pressure (no proof): r N >= x in random strong fields if r grows outwards, p_t >= 0 and rho >= |p_r|; exceptions if the last two fail.
+D. Matter with pressure in strong fields (no proof): r N >= x in random strong fields if r grows outwards, p_t >= 0 and rho >= |p_r|; exceptions if the last two fail.
+E. Weak fields: r N >= x at first order, Eq. (30).
 Run time about 40 s with four processes.
 """
 import math
@@ -127,7 +128,7 @@ def dust(seed):
 
 
 def balls(T, n=700):
-    """volume over V0; lengths in units of R_m, t the flat time, sinh(chi) = -tan t the motion of the shell; r2 < 0 lies beyond the opposite centre and is counted already"""
+    """volume over V0; lengths in units of r_max, t the flat time, sinh(chi) = -tan t the motion of the shell; r2 < 0 lies beyond the opposite centre and is counted already"""
     g, w = np.polynomial.legendre.leggauss(n)
     U = g * T / 2
 
@@ -196,7 +197,7 @@ def look(sig, pt, n=100):
         d1 = lambda Z, ax: (np.roll(Z, -1, ax) - np.roll(Z, 1, ax)) / 2 / h  # noqa: E731
         d2 = lambda Z, ax: (np.roll(Z, -1, ax) - 2 * Z + np.roll(Z, 1, ax)) / h**2  # noqa: E731
         Tu, Tv = (-(d2(R, ax) - 2 * d1(R, ax) * d1(O, ax)) / (4 * math.pi * R) / E for ax in (0, 1))
-        good = np.isfinite(Tu) & np.isfinite(Tv) & (r1 > 0.35 * x) & (abs(O) < 1.5) & (np.minimum(Tu, Tv) > -1e-3)
+        good = np.isfinite(Tu) & np.isfinite(Tv) & (r1 > 0.02 * x) & (abs(O) < 5) & (np.minimum(Tu, Tv) > -1e-3)
         pr = (d1(R, 1) > 0) & (d1(R, 0) < 0)
         neg = Tu * Tv - (sig((U + V) / 2, x) / 2) ** 2 < -1e-3  # radial tension
         good[:, -1] = good[0] = False
@@ -216,6 +217,34 @@ def look(sig, pt, n=100):
     return res
 
 
+def weak(n=200):
+    """Corollary 5: the event-by-event form of Theorem 1, Eq. (30), from Eq. (10), and against the field equations with a weak source"""
+    r, t, p, q = sp.symbols("r t p q", positive=True)
+    l, rp, rm = (q - p) / 2, (r + t - p) / 2, (r - t + q) / 2
+    f = lambda y: (l**3 / y - y**2) / 6  # noqa: E731
+    g = lambda y: (l**3 * sp.log(l / y) - (l**3 - y**3) / 3) / 6  # noqa: E731
+    Ph = l / 4 * (1 / r - 1 / l + l / 2 * ((1 / rp - 1 / l) ** 2 + (1 / rm - 1 / l) ** 2))
+    Qh = l / (2 * r) * (sp.log(l / r) - sp.Rational(1, 2) + sum(l / y / 2 - sp.log(l / y) for y in (rp, rm)))
+    for F, H in ((f(r) - f(rp) - f(rm), Ph), (2 / r * (g(r) - g(rp) - g(rm)), Qh)):
+        assert sp.simplify(-sp.diff(F, p, q) - H) == 0
+    eps = 1e-4
+    s = lambda T, x: eps * np.exp(-(((T - 0.45) / 0.2) ** 2) - (x / 0.25) ** 2) * (1 + 3 * x * x)  # noqa: E731
+    w = lambda T, x: eps / 2 * np.exp(-(((T - 0.6) / 0.25) ** 2)) * sum(np.exp(-(((x + e * 0.2) / 0.2) ** 2)) for e in (1, -1))  # noqa: E731
+    (R1, O1), (R2, O2) = solve(n, s, w), solve(2 * n, s, w)
+    y = (4 * R2[::2, ::2] * np.exp(O2[::2, ::2]) - R1 * np.exp(O1)) / 3
+    K1, K2 = sp.lambdify((p, q, t, r), Ph), sp.lambdify((p, q, t, r), Qh)
+    G, W = np.polynomial.legendre.leggauss(80)
+    worst = 0
+    for a, b in ((0, n), (n // 5, 9 * n // 10), (n // 10, 3 * n // 5)):
+        A, B, X, tot = a / n, b / n, (b - a) / n / 2, 0
+        for ri, wi in zip((G + 1) / 2 * X, W / 2 * X):
+            T = (A + B) / 2 + (X - ri) * G
+            tot += wi * np.sum(W * (X - ri) * 4 * math.pi * ri**2 * 2 * (K1(A, B, T, ri) * s(T, ri) + K2(A, B, T, ri) * w(T, ri)))
+        worst = max(worst, abs(2 / X * tot / (y[a, b] - X) - 1))
+    print("E. weak fields: Eq. (30) follows from Eq. (10); against the field equations with a source of strength %.0e: difference %.0e" % (eps, worst))
+    assert worst < 5e-4
+
+
 def matter(seed):
     global rng
     rng = np.random.default_rng(seed)
@@ -233,13 +262,14 @@ def matter(seed):
 if __name__ == "__main__":
     static_bodies()
     step_four()
+    weak()
     v = [balls(T) for T in (2.0, 2.8, 2.95, math.pi)]
     with Pool(4) as pool:
         a, b = pool.map_async(dust, (1, 2)), pool.map_async(matter, (1, 2, 3, 4), chunksize=1)
         a, b = np.vstack(a.get()), sum(b.get(), [])
     print("   %d events in inhomogeneous dust, 2m/r up to %.2f: K from %.1e to %.2f, largest difference from the sum over the shells %.1e" % (len(a), a[:, 4].max(), a[:, 0].min(), a[:, 0].max(), abs(a[:, 0] - a[:, 1]).max()))
     assert abs(a[:, 0] - a[:, 1]).max() < 6e-3 and a[:, 2].min() >= 0 and a[:, 0].min() > -1e-4
-    print("C. two balls and a shell, tau/R_m = 2, 2.8, 2.95, pi: V/V0 = %.4f %.4f %.4f %.4f" % tuple(v))
+    print("C. two balls and a shell, tau/r_max = 2, 2.8, 2.95, pi: V/V0 = %.4f %.4f %.4f %.4f" % tuple(v))
     assert abs(v[0] - 1) < 1e-9 and abs(v[1] - 0.985) < 5e-4 and abs(v[2] - 0.9597) < 5e-4 and abs(v[3] - 256 / 3 / math.pi**4) < 3e-3
     print("D. random matter with r growing outwards (energy along light rays not negative)")
     good = 0
